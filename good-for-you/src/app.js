@@ -1,10 +1,12 @@
 import {
   applyEffects,
+  applyResourceDelta,
   buildRun,
   clamp,
   describeChild,
   describeRouteLine,
   getChoice,
+  getChoiceIds,
   getEndingCount,
   makeSeed,
   pickEnding,
@@ -12,6 +14,7 @@ import {
 } from "./engine.js";
 import { getCollection, saveEnding } from "./storage.js";
 import { makeShareText, updateUrl } from "./share.js";
+import { classifyEvent } from "./event-types.js";
 
 const dom = {
   introScreen: document.querySelector("#introScreen"),
@@ -35,10 +38,16 @@ const dom = {
   selfBar: document.querySelector("#selfBar"),
   bondBar: document.querySelector("#bondBar"),
   pressureBar: document.querySelector("#pressureBar"),
+  moneyBar: document.querySelector("#moneyBar"),
+  timeBar: document.querySelector("#timeBar"),
+  patienceBar: document.querySelector("#patienceBar"),
   academicValue: document.querySelector("#academicValue"),
   selfValue: document.querySelector("#selfValue"),
   bondValue: document.querySelector("#bondValue"),
   pressureValue: document.querySelector("#pressureValue"),
+  moneyValue: document.querySelector("#moneyValue"),
+  timeValue: document.querySelector("#timeValue"),
+  patienceValue: document.querySelector("#patienceValue"),
   stageIndex: document.querySelector("#stageIndex"),
   stageAge: document.querySelector("#stageAge"),
   eventTitle: document.querySelector("#eventTitle"),
@@ -75,13 +84,16 @@ function setMeter(name, value) {
 function updateDossier() {
   dom.seedBadge.textContent = `种子 ${state.seed}`;
   dom.parentType.textContent = state.parent;
-  dom.childType.textContent = describeChild(state.score);
-  dom.tagLine.textContent = state.score.tags.join(" / ");
-  dom.routeLine.textContent = describeRouteLine(state.score.tags);
+  dom.childType.textContent = `${describeChild(state.score)} / ${state.trait.name}`;
+  dom.tagLine.textContent = `${state.family.name} · ${state.family.description}`;
+  dom.routeLine.textContent = `${describeRouteLine(state.score.tags)} / ${state.challenge.name}`;
   setMeter("academic", state.score.academic);
   setMeter("self", state.score.self);
   setMeter("bond", state.score.bond);
   setMeter("pressure", state.score.pressure);
+  setMeter("money", state.resources.money);
+  setMeter("time", state.resources.time);
+  setMeter("patience", state.resources.patience);
 }
 
 function renderTimeline() {
@@ -97,7 +109,7 @@ function renderTimeline() {
     text.className = "event-body";
     age.textContent = record.age;
     title.textContent = record.title;
-    text.textContent = `${record.routeTag ? `由“${record.routeTag}”触发。` : "通用成长事件。"}${record.body} 你的回应：${record.choice}。${record.response}`;
+    text.textContent = `【${record.eventType}】${record.routeTag ? `由“${record.routeTag}”触发。` : "通用成长事件。"}${record.body} 你的回应：${record.choice}。${record.response}`;
     body.append(title, text);
     item.append(age, body);
     dom.timeline.append(item);
@@ -123,21 +135,22 @@ function renderStage() {
   }
 
   if (!plan.event) {
-    plan.event = weightedEvent(plan.stage, state.score, state.random, state.records);
+    plan.event = weightedEvent(plan.stage, state.score, state.random, state.records, state);
   }
 
   const { stage, event } = plan;
+  const eventType = classifyEvent(event, stage);
   dom.stageIndex.textContent = `阶段 ${state.step + 1} / ${state.planned.length}`;
   dom.stageAge.textContent = `${stage.age} · ${stage.name}`;
   dom.eventTitle.textContent = event.title;
-  dom.eventRoute.textContent = event.routeTag ? `由你的“${event.routeTag}”期待触发` : "通用成长事件";
+  dom.eventRoute.textContent = event.routeTag ? `${eventType} · 由你的“${event.routeTag}”期待触发` : `${eventType} · 通用成长事件`;
   dom.eventBody.textContent = event.body;
   dom.wishEcho.textContent = event.routeTag
-    ? `你最初说：“${state.wish}” 这一年，它具体变成了“${event.routeTag}”路线里的一个岔口。`
-    : `你最初说：“${state.wish}” 这句话在这一年和随机种子一起，变成了另一种声音。`;
+    ? `你最初说：“${state.wish}” 这一年，它具体变成了“${event.routeTag}”路线里的一个岔口。孩子特质：${state.trait.description}`
+    : `你最初说：“${state.wish}” 这句话和种子一起，落在“${state.family.name}”与“${state.challenge.name}”这局变量里。`;
 
   dom.choices.replaceChildren();
-  event.choices.forEach(choiceId => {
+  getChoiceIds(event, state).forEach(choiceId => {
     const choice = getChoice(stage, choiceId);
     const button = document.createElement("button");
     const title = document.createElement("strong");
@@ -147,7 +160,7 @@ function renderStage() {
     button.type = "button";
     title.textContent = choice.label;
     text.textContent = choice.text;
-    hint.textContent = describeEffects(choice.effects);
+    hint.textContent = [describeEffects(choice.effects), describeResources(choice.resources)].filter(Boolean).join(" / ");
     button.append(title, text, hint);
     button.addEventListener("click", () => chooseResponse(choiceId));
     dom.choices.append(button);
@@ -157,15 +170,20 @@ function renderStage() {
 function chooseResponse(choiceId) {
   const plan = state.planned[state.step];
   const choice = getChoice(plan.stage, choiceId);
+  const eventResourceDelta = plan.event.resourceDelta || {};
   applyEffects(state.score, plan.event.base);
   applyEffects(state.score, choice.effects);
+  applyResourceDelta(state.resources, eventResourceDelta);
+  applyResourceDelta(state.resources, choice.resources);
   state.records.push({
     age: plan.stage.age,
     title: plan.event.title,
     body: plan.event.body,
+    eventType: classifyEvent(plan.event, plan.stage),
     routeTag: plan.event.routeTag || "",
     choice: choice.label,
-    response: choice.text
+    response: choice.text,
+    resources: { ...state.resources }
   });
   state.step += 1;
   renderStage();
@@ -193,10 +211,18 @@ function renderResult() {
   dom.endingText.textContent = state.ending.text;
   dom.reflectionText.textContent = makeReflection();
   dom.resultParent.textContent = `${state.parent}。${state.score.tags.join(" / ")}。`;
-  dom.childLine.textContent = state.ending.child;
+  dom.childLine.textContent = `${state.ending.child}（${state.trait.name}，${state.family.name}，${state.challenge.name}）`;
   dom.commentHook.textContent = state.ending.hook;
   dom.collectionValue.textContent = `已收集 ${getCollection().length} / ${getEndingCount()} 个结局。`;
   dom.shareText.value = makeShareText(state);
+}
+
+function describeResources(resources = {}) {
+  const names = { money: "金钱", time: "时间", patience: "耐心" };
+  return Object.entries(resources)
+    .filter(([, value]) => value !== 0)
+    .map(([key, value]) => `${names[key]}${value > 0 ? "+" : ""}${value}`)
+    .join(" / ");
 }
 
 function startRun() {

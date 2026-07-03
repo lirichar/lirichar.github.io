@@ -1,21 +1,28 @@
-import { buildRun, getChoice, weightedEvent, applyEffects, pickEnding } from "../src/engine.js";
+import { buildRun, getChoice, getChoiceIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding } from "../src/engine.js";
+import { classifyEvent } from "../src/event-types.js";
 
 function play(wish, seed, mode = "standard") {
   const state = buildRun(wish, seed, mode);
   while (state.step < state.planned.length) {
     const plan = state.planned[state.step];
-    plan.event = weightedEvent(plan.stage, state.score, state.random, state.records);
-    const choiceId = plan.event.choices[state.step % plan.event.choices.length];
+    plan.event = weightedEvent(plan.stage, state.score, state.random, state.records, state);
+    const choiceIds = getChoiceIds(plan.event, state);
+    const choiceId = choiceIds[state.step % choiceIds.length];
     const choice = getChoice(plan.stage, choiceId);
+    const eventResourceDelta = plan.event.resourceDelta || {};
     applyEffects(state.score, plan.event.base);
     applyEffects(state.score, choice.effects);
+    applyResourceDelta(state.resources, eventResourceDelta);
+    applyResourceDelta(state.resources, choice.resources);
     state.records.push({
       age: plan.stage.age,
       title: plan.event.title,
       body: plan.event.body,
+      eventType: classifyEvent(plan.event, plan.stage),
       routeTag: plan.event.routeTag || "",
       choice: choice.label,
-      response: choice.text
+      response: choice.text,
+      resources: { ...state.resources }
     });
     state.step += 1;
   }
@@ -26,7 +33,8 @@ function play(wish, seed, mode = "standard") {
 const runs = [
   play("我希望你考上清华北大，别像我一样辛苦。", "SMOKE1"),
   play("我希望你有松弛感，慢慢来。", "SMOKE2"),
-  play("我希望你学DeepSeek和AI智能体，跟上时代。", "SMOKE3")
+  play("我希望你学DeepSeek和AI智能体，跟上时代。", "SMOKE3"),
+  play("我希望你考上清华北大，别像我一样辛苦。", "SMOKE4")
 ];
 
 for (const run of runs) {
@@ -36,11 +44,27 @@ for (const run of runs) {
   if (!run.ending?.title) {
     throw new Error(`missing ending for ${run.seed}`);
   }
+  if (run.records.some(record => !record.eventType)) {
+    throw new Error(`missing event type for ${run.seed}`);
+  }
+  if (!run.trait?.name || !run.family?.name || !run.challenge?.name) {
+    throw new Error(`missing run variant for ${run.seed}`);
+  }
+}
+
+const sameWishRuns = [runs[0], runs[3]];
+if (sameWishRuns[0].trait.id === sameWishRuns[1].trait.id && sameWishRuns[0].family.id === sameWishRuns[1].family.id && sameWishRuns[0].challenge.id === sameWishRuns[1].challenge.id) {
+  throw new Error("same wish with different seeds produced identical run variants");
 }
 
 console.log(JSON.stringify(runs.map(run => ({
   seed: run.seed,
   stages: run.records.length,
   ending: run.ending.title,
-  uniqueEvents: new Set(run.records.map(record => record.title)).size
+  trait: run.trait.name,
+  family: run.family.name,
+  challenge: run.challenge.name,
+  uniqueEvents: new Set(run.records.map(record => record.title)).size,
+  eventTypes: [...new Set(run.records.map(record => record.eventType))].length,
+  contextualChoices: run.records.filter(record => ["动用资源", "修复关系", "允许支线", "暂停一轮"].includes(record.choice)).length
 })), null, 2));

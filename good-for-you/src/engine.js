@@ -25,6 +25,106 @@ function makeSeed() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
+const CHILD_TRAITS = [
+  { id: "sensitive", name: "高敏感", description: "更容易受压力影响，但也更能感知关系温度。", effects: { self: 2, bond: 4, pressure: 6 }, resources: { patience: -4 } },
+  { id: "stubborn", name: "硬骨头", description: "不容易被安排，冲突更多，主体性也更强。", effects: { self: 10, pressure: 4, bond: -4 }, resources: { patience: -8 } },
+  { id: "exam", name: "考试型", description: "适合标准路径，但容易把价值感绑在分数上。", effects: { academic: 12, self: -4, pressure: 5 }, resources: { time: 2 } },
+  { id: "creative", name: "支线型", description: "会不断长出兴趣支线，非标准路线更容易成型。", effects: { self: 12, academic: -4 }, resources: { time: -3 } },
+  { id: "social", name: "关系型", description: "同伴关系会更强烈地影响成长路线。", effects: { bond: 4, self: 5, pressure: 2 }, resources: { patience: 3 } },
+  { id: "late", name: "晚熟型", description: "前期慢热，后期更可能突然开窍。", effects: { academic: -6, self: 4, pressure: -2 }, resources: { time: -2, patience: 6 } }
+];
+
+const FAMILY_PROFILES = [
+  { id: "dual_income", name: "双职工赶路家庭", description: "钱勉强够，时间很紧。", effects: { pressure: 4 }, resources: { money: 56, time: 38, patience: 48 } },
+  { id: "grandparent", name: "隔代协助家庭", description: "有人帮忙照看，但教育理念容易分裂。", effects: { bond: 3, pressure: 3 }, resources: { money: 46, time: 58, patience: 44 } },
+  { id: "middle_class", name: "中产规划家庭", description: "资源较多，也更容易把人生做成项目。", effects: { academic: 5, pressure: 6 }, resources: { money: 70, time: 48, patience: 42 } },
+  { id: "tight_budget", name: "预算紧绷家庭", description: "每个选择都要算账，试错成本更高。", effects: { pressure: 5, self: 2 }, resources: { money: 32, time: 50, patience: 46 } },
+  { id: "single_parent", name: "单人撑伞家庭", description: "亲密可能很强，但疲惫也更真实。", effects: { bond: 6, pressure: 5 }, resources: { money: 40, time: 36, patience: 52 } },
+  { id: "loose_home", name: "松散自由家庭", description: "边界宽，标准路径支持较少。", effects: { self: 8, pressure: -6, academic: -3 }, resources: { money: 45, time: 64, patience: 62 } }
+];
+
+const RUN_CHALLENGES = [
+  { id: "moving", name: "搬家转学", description: "中途环境会变，亲密和自我会受到考验。" },
+  { id: "health", name: "健康警报", description: "某些阶段必须在成绩和身体之间取舍。" },
+  { id: "viral", name: "意外出圈", description: "兴趣可能突然被看见，也可能被流量绑架。" },
+  { id: "layoff", name: "家庭收入波动", description: "资源会突然收紧，原本的规划要重算。" },
+  { id: "teacher", name: "关键老师", description: "会遇到一个改变孩子自我认知的大人。" },
+  { id: "none", name: "平稳暗流", description: "没有大灾大喜，但日常选择会缓慢累积。" }
+];
+
+const TWIST_EVENTS = {
+  moving: [
+    { title: "突然转学", body: "家里因为工作搬到另一个区。孩子重新进入一个班级，也重新学习怎么介绍自己。", tags: ["同伴关系", "自我边界"], base: { academic: -4, self: 5, pressure: 6, bond: -2 }, choices: ["protect", "listen", "handover"], twist: true },
+    { title: "旧朋友断线", body: "旧同学的聊天慢慢变少。孩子说没事，但头像很久没有再亮。", tags: ["关系想象", "情绪价值"], base: { self: 3, pressure: 4, bond: -4 }, choices: ["listen", "protect", "explain"], twist: true }
+  ],
+  health: [
+    { title: "身体按下暂停键", body: "医生建议休息一段时间。那一天，所有计划都被迫给身体让路。", tags: ["松弛感", "活人感"], base: { academic: -7, pressure: -6, bond: 4, self: 3 }, choices: ["press", "pause", "repair"], twist: true },
+    { title: "失眠周", body: "孩子连续几天睡不好。你终于发现，努力也需要一具能撑住的身体。", tags: ["情绪价值", "鸡娃内卷"], base: { academic: -3, pressure: 8, bond: -2 }, choices: ["press", "pause", "listen"], twist: true }
+  ],
+  viral: [
+    { title: "作品突然出圈", body: "孩子的一条作品被很多人转发。高兴之后，你们很快发现，被看见也会变成新的压力。", tags: ["主理人家庭", "谷子经济"], base: { self: 9, pressure: 7, academic: -3 }, choices: ["press", "protect", "sideQuest"], twist: true },
+    { title: "评论区第一次很吵", body: "陌生人的夸奖和挑刺一起涌来。孩子第一次知道，公共评价没有下课铃。", tags: ["情绪价值", "活人感"], base: { self: 4, pressure: 8, bond: -2 }, choices: ["protect", "repair", "handover"], twist: true }
+  ],
+  layoff: [
+    { title: "家里收入变少", body: "一个成年人带回坏消息。补课、兴趣班和旅行突然都需要重新排序。", tags: ["赛博对账", "补偿人生"], base: { academic: -3, pressure: 9, bond: -3 }, choices: ["invest", "explain", "repair"], twist: true, resourceDelta: { money: -18, patience: -5 } },
+    { title: "预算会议", body: "你们第一次认真讨论钱。孩子没有完全听懂，却听懂了有些愿望要排队。", tags: ["阶层跃迁", "赛博对账"], base: { self: 4, pressure: 6, bond: -1 }, choices: ["explain", "handover", "repair"], twist: true, resourceDelta: { money: -10, time: -3 } }
+  ],
+  teacher: [
+    { title: "关键老师出现", body: "一个老师没有只看成绩，而是认真指出孩子哪里有光。那句话在孩子心里待了很久。", tags: ["天赋下注", "情绪价值"], base: { academic: 3, self: 10, pressure: -4, bond: 2 }, choices: ["press", "protect", "sideQuest"], twist: true },
+    { title: "一次被认真对待", body: "孩子交上去的东西没有被敷衍。有人认真看完，也认真给了反馈。", tags: ["活人感", "主理人家庭"], base: { self: 9, pressure: -2, bond: 2 }, choices: ["listen", "sideQuest", "handover"], twist: true }
+  ],
+  none: [
+    { title: "平静的一年", body: "这一年没有大事。只是一些很小的反应，悄悄把关系推向不同方向。", tags: ["日常生活"], base: { pressure: -2, bond: 2, self: 2 }, choices: ["listen", "explain", "handover"], twist: true }
+  ]
+};
+
+const CONTEXTUAL_CHOICES = {
+  invest: {
+    label: "动用资源",
+    text: "你用钱、关系或额外安排把问题往前推。效果明显，但资源和压力都会被消耗。",
+    effects: { academic: 7, pressure: 4, self: -2, bond: -1 },
+    resources: { money: -12, time: -3, patience: -3 }
+  },
+  repair: {
+    label: "修复关系",
+    text: "你暂时不解决问题本身，先处理你们之间的裂缝。进度慢了，但家没有继续漏风。",
+    effects: { academic: -2, pressure: -5, self: 4, bond: 10 },
+    resources: { time: -6, patience: -8 }
+  },
+  sideQuest: {
+    label: "允许支线",
+    text: "你允许孩子把时间放到一条看起来不稳定的支线上。它不保分，但会长出新的自我。",
+    effects: { academic: -4, pressure: -3, self: 11, bond: 2 },
+    resources: { time: -5, money: -4 }
+  },
+  pause: {
+    label: "暂停一轮",
+    text: "你承认现在继续冲刺只会透支，于是把节奏放慢。成绩可能掉一点，人先被接住。",
+    effects: { academic: -5, pressure: -11, self: 4, bond: 5 },
+    resources: { time: -4, patience: -4 }
+  }
+};
+
+function pickOne(items, random) {
+  return items[Math.floor(random() * items.length)];
+}
+
+function makeTwistSteps(length, random, count) {
+  const candidates = Array.from({ length: Math.max(0, length - 10) }, (_, index) => index + 5);
+  const steps = new Set();
+  while (steps.size < count && candidates.length) {
+    const index = Math.floor(random() * candidates.length);
+    steps.add(candidates.splice(index, 1)[0]);
+  }
+  return steps;
+}
+
+function applyResourceDelta(resources, delta = {}) {
+  Object.entries(delta).forEach(([key, value]) => {
+    resources[key] = clamp((resources[key] || 0) + value);
+  });
+}
+
 function describeParent(score) {
   if (score.tags.includes("名校执念")) return "升学雷达型父母";
   if (score.tags.includes("服从期待")) return "秩序维护型父母";
@@ -66,9 +166,18 @@ function describeChild(score) {
   return "普通、摇摆、正在长出自己";
 }
 
-function weightedEvent(stage, score, random, records = []) {
+function weightedEvent(stage, score, random, records = [], run = null) {
   const usedTitles = new Set(records.map(record => record.title));
   const stageKeys = [stage.id, ...(stage.routeKeys || [])];
+
+  if (run?.twistSteps?.has(records.length)) {
+    const twists = TWIST_EVENTS[run.challenge.id] || TWIST_EVENTS.none;
+    const availableTwists = twists.filter(event => !usedTitles.has(event.title));
+    if (availableTwists.length) {
+      return { ...pickOne(availableTwists, random), routeTag: run.challenge.name };
+    }
+  }
+
   const corePool = content.stages
     .filter(coreStage => stageKeys.includes(coreStage.id))
     .flatMap(coreStage => coreStage.events);
@@ -98,6 +207,11 @@ function weightedEvent(stage, score, random, records = []) {
     if (score.pressure >= 68 && /排名|重点|离家|退场|撒谎/.test(event.title)) weight += 3;
     if (score.self >= 62 && /秘密|兴趣|小摊|入场券|退赛/.test(event.title)) weight += 3;
     if (score.bond >= 62 && /故事|作文|和解|空房间/.test(event.title)) weight += 3;
+    if (run?.trait?.id === "creative" && /作品|兴趣|社团|画|支线|账号|谷子|邪修/.test(event.title)) weight += 5;
+    if (run?.trait?.id === "exam" && /考试|排名|分数|错题|复习|录取/.test(event.title)) weight += 5;
+    if (run?.trait?.id === "social" && /朋友|同桌|聊天|同学|小组|关系/.test(event.title)) weight += 5;
+    if ((run?.resources?.money || 0) < 35 && /钱|账|预算|补课|费用|性价比|订单/.test(event.title)) weight += 5;
+    if ((run?.resources?.patience || 0) < 30 && /顶嘴|反锁|撒谎|沉默|房门|争/.test(event.title)) weight += 4;
     for (let index = 0; index < weight; index += 1) weighted.push(event);
   });
   return weighted[Math.floor(random() * weighted.length)];
@@ -106,6 +220,15 @@ function weightedEvent(stage, score, random, records = []) {
 function buildRun(wish, seed, mode) {
   const random = createRandom(`${wish}|${seed}`);
   const score = parseWish(wish, content.keywordRules);
+  const trait = pickOne(CHILD_TRAITS, random);
+  const family = pickOne(FAMILY_PROFILES, random);
+  const challenge = pickOne(RUN_CHALLENGES, random);
+  const resources = { ...family.resources };
+
+  applyEffects(score, trait.effects);
+  applyEffects(score, family.effects);
+  applyResourceDelta(resources, trait.resources);
+
   applyEffects(score, {
     academic: Math.floor(random() * 17) - 7,
     self: Math.floor(random() * 17) - 8,
@@ -115,6 +238,7 @@ function buildRun(wish, seed, mode) {
 
   const selectedStages = mode === "quick" ? content.stages : content.detailedStages;
   const planned = selectedStages.map(stage => ({ stage, event: null }));
+  const twistSteps = makeTwistSteps(planned.length, random, mode === "quick" ? 1 : 4);
 
   return {
     wish,
@@ -124,6 +248,11 @@ function buildRun(wish, seed, mode) {
     score,
     parent: describeParent(score),
     child: describeChild(score),
+    trait,
+    family,
+    challenge,
+    resources,
+    twistSteps,
     planned,
     step: 0,
     records: [],
@@ -132,15 +261,27 @@ function buildRun(wish, seed, mode) {
 }
 
 function getChoice(stage, choiceId) {
-  const base = content.responseTypes[choiceId];
+  const base = content.responseTypes[choiceId] || CONTEXTUAL_CHOICES[choiceId];
   const copyKey = [stage.id, ...(stage.routeKeys || [])].find(key => content.stageResponseCopy[key]?.[choiceId]);
   const copy = content.stageResponseCopy[copyKey]?.[choiceId];
   return {
     id: choiceId,
     label: copy?.[0] || base.label,
     text: copy?.[1] || base.text,
-    effects: base.effects
+    effects: base.effects,
+    resources: base.resources || {}
   };
+}
+
+function getChoiceIds(event, run) {
+  const ids = [...event.choices];
+
+  if ((run.resources.money || 0) >= 45 && (run.score.academic < 58 || run.score.pressure >= 65)) ids.push("invest");
+  if ((run.resources.patience || 0) >= 35 && (run.score.bond < 55 || run.score.pressure >= 68)) ids.push("repair");
+  if ((run.trait.id === "creative" || run.score.self >= 62) && (run.resources.time || 0) >= 30) ids.push("sideQuest");
+  if (run.score.pressure >= 74 || run.challenge.id === "health") ids.push("pause");
+
+  return [...new Set(ids)].slice(0, 4);
 }
 
 function pickEnding(score) {
@@ -163,11 +304,13 @@ function getEndingCount() {
 
 export {
   applyEffects,
+  applyResourceDelta,
   buildRun,
   clamp,
   describeChild,
   describeRouteLine,
   getChoice,
+  getChoiceIds,
   getEndingCount,
   makeSeed,
   pickEnding,
