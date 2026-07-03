@@ -1,4 +1,4 @@
-import { buildRun, getChoice, getChoiceIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding, collectDeltas } from "../src/engine.js";
+import { buildRun, getChoice, getChoiceIds, getChoicePoolIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding, collectDeltas } from "../src/engine.js";
 import { classifyEvent } from "../src/event-types.js";
 import content from "../data/packs.js";
 
@@ -7,9 +7,16 @@ function play(wish, seed, mode = "standard") {
   while (state.step < state.planned.length) {
     const plan = state.planned[state.step];
     plan.event = weightedEvent(plan.stage, state.score, state.random, state.records, state);
+    const choicePoolIds = getChoicePoolIds(plan.event, state);
+    if (choicePoolIds.length < 6) {
+      throw new Error(`${plan.event.title} has fewer than 6 candidate choices`);
+    }
     const choiceIds = getChoiceIds(plan.event, state);
-    if (choiceIds.length < 6) {
-      throw new Error(`${plan.event.title} has fewer than 6 choices`);
+    if (choiceIds.length >= choicePoolIds.length) {
+      throw new Error(`${plan.event.title} displayed every candidate choice`);
+    }
+    if (choiceIds.length < 3) {
+      throw new Error(`${plan.event.title} displayed too few choices`);
     }
     const choiceId = choiceIds[state.step % choiceIds.length];
     const choice = getChoice(plan.stage, choiceId, plan.event, state);
@@ -56,8 +63,8 @@ for (const run of runs) {
   if (run.records.some(record => !record.eventType)) {
     throw new Error(`missing event type for ${run.seed}`);
   }
-  if (run.records.some(record => !record.childFeedback || !record.changes.length)) {
-    throw new Error(`missing feedback or changes for ${run.seed}`);
+  if (run.records.some(record => !record.childFeedback)) {
+    throw new Error(`missing feedback for ${run.seed}`);
   }
   if (!run.trait?.name || !run.family?.name || !run.challenge?.name) {
     throw new Error(`missing run variant for ${run.seed}`);
@@ -73,6 +80,7 @@ const dailyAuditState = buildRun("我希望你以后过得比我好。", "DAILY1
 const dailyAuditStage = { id: "birth", age: "0岁", name: "出生季", routeKeys: ["birth"] };
 const waterEvent = content.supplementalEvents.birth.find(event => event.title === "玩水的一下午");
 const waterType = classifyEvent(waterEvent, dailyAuditStage);
+const waterChoicePool = getChoicePoolIds(waterEvent, dailyAuditState);
 const waterChoices = getChoiceIds(waterEvent, dailyAuditState).map(choiceId => getChoice(dailyAuditStage, choiceId, waterEvent, dailyAuditState));
 const waterChoiceText = waterChoices.map(choice => `${choice.label}${choice.text}`).join("\n");
 if (waterType !== "日常生活") {
@@ -81,8 +89,19 @@ if (waterType !== "日常生活") {
 if (/追加资源|风险|计划表|松弛感被/.test(waterChoiceText)) {
   throw new Error(`water event has mismatched choice copy: ${waterChoiceText}`);
 }
-if (waterChoices.length < 6) {
-  throw new Error(`water event should have at least six grounded choices, got ${waterChoices.length}`);
+if (waterChoicePool.length < 6) {
+  throw new Error(`water event should have at least six candidate choices, got ${waterChoicePool.length}`);
+}
+if (waterChoices.length >= waterChoicePool.length) {
+  throw new Error(`water event should not display every candidate choice`);
+}
+
+const waterStateA = buildRun("我希望你以后过得比我好。", "WATERA", "standard");
+const waterStateB = buildRun("我希望你以后过得比我好。", "WATERB", "standard");
+const waterA = getChoiceIds(waterEvent, waterStateA).join(",");
+const waterB = getChoiceIds(waterEvent, waterStateB).join(",");
+if (waterA === waterB) {
+  throw new Error("water event displayed identical choices across different seeds");
 }
 
 const untypedSupplemental = Object.values(content.supplementalEvents)

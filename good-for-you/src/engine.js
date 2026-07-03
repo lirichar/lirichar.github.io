@@ -210,6 +210,7 @@ function highStakesName(tone) {
 }
 
 const CORE_CHOICE_IDS = ["press", "explain", "listen", "bargain", "protect", "handover"];
+const DISPLAY_CHOICE_COUNT = 4;
 
 const TYPE_TO_TONE = {
   学业压力: "academic",
@@ -585,7 +586,7 @@ function getChoice(stage, choiceId, event = null, run = null) {
   };
 }
 
-function getChoiceIds(event, run) {
+function getChoicePoolIds(event, run) {
   const ids = [...event.choices, ...CORE_CHOICE_IDS];
   const tone = eventTone(event);
   const canInvest = ["academic", "interest", "resource", "tech"].includes(tone) || /报名|续费|器材|补课|择校|志愿|软件|合同|家业|工作室|复读|预算|费用/.test(`${event.title}${event.body}`);
@@ -601,6 +602,46 @@ function getChoiceIds(event, run) {
   const unique = [...new Set(ids)];
   const missingCore = CORE_CHOICE_IDS.filter(choiceId => !unique.includes(choiceId));
   return unique.concat(missingCore).slice(0, Math.max(6, unique.length));
+}
+
+function choiceWeight(choiceId, event, run) {
+  const tone = eventTone(event);
+  let weight = 10;
+
+  if (event.choices.includes(choiceId)) weight += 8;
+  if (run.score.pressure >= 70 && ["listen", "protect", "pause", "repair"].includes(choiceId)) weight += 4;
+  if (run.score.bond < 45 && ["listen", "repair", "explain"].includes(choiceId)) weight += 4;
+  if (run.score.academic >= 65 && ["press", "bargain", "invest"].includes(choiceId)) weight += 3;
+  if (run.score.self >= 64 && ["handover", "sideQuest", "listen"].includes(choiceId)) weight += 4;
+  if (run.resources.money < 38 && choiceId === "invest") weight -= 8;
+  if (run.resources.patience < 32 && choiceId === "repair") weight -= 5;
+  if (run.trait.id === "stubborn" && ["press", "bargain"].includes(choiceId)) weight -= 2;
+  if (run.trait.id === "exam" && tone === "academic" && ["press", "bargain", "invest"].includes(choiceId)) weight += 3;
+  if (run.trait.id === "creative" && ["sideQuest", "handover", "listen"].includes(choiceId)) weight += 3;
+  if (tone === "daily" && ["invest", "pause", "sideQuest"].includes(choiceId)) weight -= 6;
+
+  return Math.max(1, weight);
+}
+
+function weightedSampleChoiceIds(pool, count, event, run) {
+  const available = [...pool];
+  const picked = [];
+  while (picked.length < count && available.length) {
+    const total = available.reduce((sum, choiceId) => sum + choiceWeight(choiceId, event, run), 0);
+    let roll = run.random() * total;
+    const index = available.findIndex(choiceId => {
+      roll -= choiceWeight(choiceId, event, run);
+      return roll <= 0;
+    });
+    picked.push(available.splice(index < 0 ? available.length - 1 : index, 1)[0]);
+  }
+  return picked;
+}
+
+function getChoiceIds(event, run) {
+  const pool = getChoicePoolIds(event, run);
+  const count = Math.min(pool.length, DISPLAY_CHOICE_COUNT + (run.score.pressure >= 82 ? 1 : 0));
+  return weightedSampleChoiceIds(pool, count, event, run);
 }
 
 function pickEnding(score) {
@@ -631,6 +672,7 @@ export {
   collectDeltas,
   getChoice,
   getChoiceIds,
+  getChoicePoolIds,
   getEndingCount,
   makeSeed,
   pickEnding,
