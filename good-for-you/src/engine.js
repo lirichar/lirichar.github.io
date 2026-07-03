@@ -169,6 +169,8 @@ function describeChild(score) {
 function eventSubject(event) {
   if (!event) return "这件事";
   const text = `${event.title}${event.body}`;
+  if (/玩水|衣服弄湿|一地水/.test(text)) return "这一地水";
+  if (/玩具|拼装|照片|校服|奶茶|家常饭|蛋糕|生日会/.test(text)) return "这个日常小场面";
   if (/志愿|专业|录取|通知书|大学/.test(text)) return "这张入场券";
   if (/排名|分数|月考|错题|考试|一模|刷题/.test(text)) return "这次成绩";
   if (/兴趣|作品|社团|账号|谷子|比赛|工作室|主理人/.test(text)) return "这条支线";
@@ -180,38 +182,78 @@ function eventSubject(event) {
   return "这件事";
 }
 
+function eventTone(event) {
+  const text = `${event?.title || ""}${event?.body || ""}`;
+  if (/玩水|衣服弄湿|一地水|玩具|照片|校服|奶茶|家常饭|蛋糕|生日会/.test(text)) return "daily";
+  if (/排名|分数|月考|错题|考试|一模|高考|中考|刷题|补课|择校|证书/.test(text)) return "academic";
+  if (/兴趣|作品|社团|账号|谷子|比赛|器材|教程|工作室|主理人|短视频/.test(text)) return "interest";
+  if (/朋友|同桌|同学|恋爱|小组|关系|值日|生日会/.test(text)) return "relation";
+  if (/AI|DeepSeek|算法|软件|智能体|机器人/.test(text)) return "tech";
+  if (/钱|账|预算|费用|合同|家业|订单|复读机构|合租/.test(text)) return "resource";
+  if (/发烧|睡|身体|失眠|请假|撑不住|暂停/.test(text)) return "health";
+  if (/房门|撒谎|沉默|小号|头像|顶嘴|反锁|吵/.test(text)) return "conflict";
+  return "general";
+}
+
+function highStakesName(tone) {
+  return {
+    academic: "成绩",
+    interest: "兴趣",
+    relation: "关系",
+    tech: "工具",
+    resource: "现实成本",
+    health: "身体",
+    conflict: "冲突"
+  }[tone] || "问题";
+}
+
 function makeChoiceCopy(stage, event, choiceId, base, run) {
   if (!event) return null;
   const subject = eventSubject(event);
-  const routeHint = event.routeTag || event.tags?.[0] || stage.name;
+  const tone = eventTone(event);
+  const highStakes = highStakesName(tone);
   const copies = {
     press: [
-      `把${subject}拉回正轨`,
-      `你把“${event.title}”重新解释成需要立刻处理的风险。${routeHint}被你按进计划表里，孩子也听懂了：这一次，结果比感受更先被看见。`
+      tone === "daily" ? "立刻立规矩" : `把${subject}拉回正轨`,
+      tone === "daily"
+        ? `你先看见湿衣服、脏地面和接下来要收拾的麻烦，于是把笑声按回规矩里。孩子很快停下来了，也很快确认：开心最好不要弄出痕迹。`
+        : `你把“${event.title}”重新解释成需要立刻处理的${highStakes}问题。孩子也听懂了：这一次，结果比感受更先被看见。`
     ],
     explain: [
-      `把你的担心讲明白`,
-      `你没有只丢下一句“我是为你好”，而是把害怕、现实和底线摊开说。孩子未必同意，但至少知道你不是只想赢过他。`
+      tone === "daily" ? "说明为什么要收拾" : `把你的担心讲明白`,
+      tone === "daily"
+        ? `你没有直接吼停，而是告诉孩子水会滑、衣服会冷、玩完要一起收拾。规矩还是规矩，但它不再像突然落下来的审判。`
+        : `你没有只丢下一句“我是为你好”，而是把害怕、现实和底线摊开说。孩子未必同意，但至少知道你不是只想赢过他。`
     ],
     listen: [
-      `先听孩子怎么说`,
-      `你把判断往后放了一步，让孩子先说完“${event.title}”到底怎么发生在他身上。问题没有立刻消失，但房间里多了一点能呼吸的空隙。`
+      tone === "daily" ? "先看见他的高兴" : `先听孩子怎么说`,
+      tone === "daily"
+        ? `你把“快停下”往后放了一步，先问他刚才为什么那么开心。水还是要擦，衣服还是要换，但那一下午没有立刻变成一场批评。`
+        : `你把判断往后放了一步，让孩子先说完“${event.title}”到底怎么发生在他身上。问题没有立刻消失，但房间里多了一点能呼吸的空隙。`
     ],
     bargain: [
-      `订一个临时约定`,
-      `你们把${subject}写成一份短合同：可以试，但要有条件。它暂时管用，也悄悄提醒孩子，自由常常需要拿表现来换。`
+      tone === "daily" ? "约好玩完一起收拾" : `订一个临时约定`,
+      tone === "daily"
+        ? `你没有禁止玩水，只约好范围、时间和最后谁来擦地。孩子得到了一点自由，也第一次知道自由后面跟着一块抹布。`
+        : `你们把${subject}写成一份短合同：可以试，但要有条件。它暂时管用，也悄悄提醒孩子，自由常常需要拿表现来换。`
     ],
     protect: [
-      `先替孩子挡一下`,
-      `你没有把外面的评价原封不动转交给孩子。关于“${event.title}”，你先关小了噪音，让家短暂地像一个能退回来的地方。`
+      tone === "daily" ? "不把小事上纲上线" : `先替孩子挡一下`,
+      tone === "daily"
+        ? `你没有把这一地水直接翻译成“不懂事”。你先把旁人的皱眉挡在外面，让孩子知道，一次弄乱不等于整个人都错了。`
+        : `你没有把外面的评价原封不动转交给孩子。关于“${event.title}”，你先关小了噪音，让家短暂地像一个能退回来的地方。`
     ],
     handover: [
-      `把决定权递过去`,
-      `你把${subject}的一部分选择交给孩子，也把不确定性一起交出去。你仍然在旁边，但这一次没有替他签字。`
+      tone === "daily" ? "让他参与收尾" : `把决定权递过去`,
+      tone === "daily"
+        ? `你把毛巾递给孩子，让他决定先换衣服还是先擦地。选择很小，但他第一次感觉到：闯出来的快乐，也可以由自己收尾。`
+        : `你把${subject}的一部分选择交给孩子，也把不确定性一起交出去。你仍然在旁边，但这一次没有替他签字。`
     ],
     invest: [
-      `为${subject}追加资源`,
-      `你动用钱、时间或关系，把“${event.title}”往前推了一截。效果很快出现，代价也很快出现：家里的余量被削薄了一层。`
+      tone === "daily" ? "换个能尽兴的地方" : `为${subject}追加资源`,
+      tone === "daily"
+        ? `你没有继续在客厅里较劲，而是给孩子找了一个更适合弄湿、弄乱、弄脏的地方。快乐被允许了，但家里的时间和精力也被多花了一点。`
+        : `你动用钱、时间或关系，把“${event.title}”往前推了一截。效果很快出现，代价也很快出现：家里的余量被削薄了一层。`
     ],
     repair: [
       `先修补你们之间`,
@@ -236,6 +278,20 @@ function makeChoiceCopy(stage, event, choiceId, base, run) {
 
 function makeChildFeedback(choiceId, event, score, run) {
   const subject = eventSubject(event);
+  const tone = eventTone(event);
+  if (tone === "daily") {
+    const dailyLines = {
+      press: ["孩子很快不笑了，低头看着水迹，像在确认自己是不是又添了麻烦。", "孩子停下来换衣服，之后很久都没有再把快乐弄得那么响。"],
+      explain: ["孩子点点头，抱着毛巾说：“那我擦这里。”规矩第一次没有完全盖住开心。", "孩子听懂了一半，至少知道你不是讨厌他开心。"],
+      listen: ["孩子立刻讲起水花像什么，讲得乱七八糟，但眼睛还亮着。", "孩子笑着说：“刚才真的很好玩。”然后愿意跟你一起收拾。"],
+      bargain: ["孩子认真点头，像签下一份关于水和抹布的儿童版合约。", "孩子答应收拾，只是偷偷问：“那下次还能玩吗？”"],
+      protect: ["孩子看了看你，像确认这次没有被小题大做。", "孩子松了一口气，快乐没有被立刻判成错误。"],
+      handover: ["孩子接过毛巾，擦得很慢，但那是他第一次给自己的快乐收尾。", "孩子选了先换衣服，再回来擦地，选择很小，却很像练习负责。"],
+      invest: ["孩子听见还能换个地方玩，眼睛亮了一下，也看见你为这份尽兴多绕了一步。"]
+    };
+    const pool = dailyLines[choiceId] || ["孩子看着你，等你决定这到底是一场错误，还是一个下午。"];
+    return pool[Math.floor((run?.random?.() || Math.random()) * pool.length)];
+  }
   const stressed = score.pressure >= 72;
   const distant = score.bond < 42;
   const selfStrong = score.self >= 66 || run?.trait?.id === "stubborn";
@@ -395,11 +451,16 @@ function getChoice(stage, choiceId, event = null, run = null) {
 
 function getChoiceIds(event, run) {
   const ids = [...event.choices];
+  const tone = eventTone(event);
+  const canInvest = ["academic", "interest", "resource", "tech"].includes(tone) || /报名|续费|器材|补课|择校|志愿|软件|合同|家业|工作室|复读|预算|费用/.test(`${event.title}${event.body}`);
+  const canRepair = ["relation", "conflict", "health"].includes(tone) || (event.base?.bond || 0) <= -4;
+  const canSideQuest = ["interest", "tech", "resource"].includes(tone) || /作品|账号|社团|支线|教程|工作室|短视频|谷子|车票|合同/.test(`${event.title}${event.body}`);
+  const canPause = ["academic", "health", "conflict"].includes(tone) || (event.base?.pressure || 0) >= 7;
 
-  if ((run.resources.money || 0) >= 45 && (run.score.academic < 58 || run.score.pressure >= 65)) ids.push("invest");
-  if ((run.resources.patience || 0) >= 35 && (run.score.bond < 55 || run.score.pressure >= 68)) ids.push("repair");
-  if ((run.trait.id === "creative" || run.score.self >= 62) && (run.resources.time || 0) >= 30) ids.push("sideQuest");
-  if (run.score.pressure >= 74 || run.challenge.id === "health") ids.push("pause");
+  if (canInvest && (run.resources.money || 0) >= 45 && (run.score.academic < 58 || run.score.pressure >= 65)) ids.push("invest");
+  if (canRepair && (run.resources.patience || 0) >= 35 && (run.score.bond < 55 || run.score.pressure >= 68)) ids.push("repair");
+  if (canSideQuest && (run.trait.id === "creative" || run.score.self >= 62) && (run.resources.time || 0) >= 30) ids.push("sideQuest");
+  if (canPause && (run.score.pressure >= 74 || run.challenge.id === "health")) ids.push("pause");
 
   return [...new Set(ids)].slice(0, 4);
 }

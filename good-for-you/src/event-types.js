@@ -41,8 +41,8 @@ const EVENT_TYPES = {
   },
   daily: {
     label: "日常生活",
-    tags: [],
-    keywords: /暑假|寒假|校服|玩具|书包|作息|客厅|火锅|牛奶|照片|车票|快递/
+    tags: ["日常生活"],
+    keywords: /暑假|寒假|校服|玩具|书包|作息|客厅|火锅|牛奶|照片|车票|快递|玩水|衣服|一地水|家常饭|奶茶|蛋糕|生日会/
   }
 };
 
@@ -62,7 +62,7 @@ function scoreType(event, stage, type) {
   let score = 0;
   const haystack = `${event.title} ${event.body} ${(event.tags || []).join(" ")} ${stage.age} ${stage.name}`;
 
-  if (type.keywords.test(haystack)) score += 3;
+  if (type.keywords.test(haystack)) score += type.label === "日常生活" ? 11 : 3;
   if ((event.tags || []).some(tag => type.tags.includes(tag))) score += 4;
 
   if (type.label === "学业压力" && (event.base?.academic || 0) > 3) score += 2;

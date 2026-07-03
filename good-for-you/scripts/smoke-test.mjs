@@ -1,5 +1,6 @@
 import { buildRun, getChoice, getChoiceIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding, collectDeltas } from "../src/engine.js";
 import { classifyEvent } from "../src/event-types.js";
+import content from "../data/packs.js";
 
 function play(wish, seed, mode = "standard") {
   const state = buildRun(wish, seed, mode);
@@ -63,6 +64,22 @@ for (const run of runs) {
 const sameWishRuns = [runs[0], runs[3]];
 if (sameWishRuns[0].trait.id === sameWishRuns[1].trait.id && sameWishRuns[0].family.id === sameWishRuns[1].family.id && sameWishRuns[0].challenge.id === sameWishRuns[1].challenge.id) {
   throw new Error("same wish with different seeds produced identical run variants");
+}
+
+const dailyAuditState = buildRun("我希望你以后过得比我好。", "DAILY1", "standard");
+const dailyAuditStage = { id: "birth", age: "0岁", name: "出生季", routeKeys: ["birth"] };
+const waterEvent = content.supplementalEvents.birth.find(event => event.title === "玩水的一下午");
+const waterType = classifyEvent(waterEvent, dailyAuditStage);
+const waterChoices = getChoiceIds(waterEvent, dailyAuditState).map(choiceId => getChoice(dailyAuditStage, choiceId, waterEvent, dailyAuditState));
+const waterChoiceText = waterChoices.map(choice => `${choice.label}${choice.text}`).join("\n");
+if (waterType !== "日常生活") {
+  throw new Error(`water event should be daily, got ${waterType}`);
+}
+if (/追加资源|风险|计划表|松弛感被/.test(waterChoiceText)) {
+  throw new Error(`water event has mismatched choice copy: ${waterChoiceText}`);
+}
+if (waterChoices.length !== 3) {
+  throw new Error(`water event should keep only its three grounded choices, got ${waterChoices.length}`);
 }
 
 console.log(JSON.stringify(runs.map(run => ({
