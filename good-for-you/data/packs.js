@@ -27,6 +27,17 @@ function mergeStageResponseCopy(packs) {
   return copy;
 }
 
+function mergeSupplementalEvents(packs) {
+  const supplementalEvents = {};
+  packs.forEach(pack => {
+    Object.entries(pack.supplementalEvents || {}).forEach(([stageId, events]) => {
+      supplementalEvents[stageId] ||= [];
+      supplementalEvents[stageId].push(...events);
+    });
+  });
+  return supplementalEvents;
+}
+
 function mergeEndings(packs) {
   const endings = packs.flatMap(pack => pack.endings || []);
   const defaultEnding = endings.find(ending => ending.id === "unnamed");
@@ -39,6 +50,7 @@ function mergePacks(packs = defaultPacks) {
     keywordRules: packs.flatMap(pack => pack.keywordRules || []),
     responseTypes: Object.assign({}, ...packs.map(pack => pack.responseTypes || {})),
     stageResponseCopy: mergeStageResponseCopy(packs),
+    supplementalEvents: mergeSupplementalEvents(packs),
     stages: packs.flatMap(pack => pack.stages || []),
     detailedStages: packs.flatMap(pack => pack.detailedStages || []),
     routeEvents: mergeRouteEvents(packs),

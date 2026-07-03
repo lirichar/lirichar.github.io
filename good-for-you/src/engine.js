@@ -166,6 +166,113 @@ function describeChild(score) {
   return "普通、摇摆、正在长出自己";
 }
 
+function eventSubject(event) {
+  if (!event) return "这件事";
+  const text = `${event.title}${event.body}`;
+  if (/志愿|专业|录取|通知书|大学/.test(text)) return "这张入场券";
+  if (/排名|分数|月考|错题|考试|一模|刷题/.test(text)) return "这次成绩";
+  if (/兴趣|作品|社团|账号|谷子|比赛|工作室|主理人/.test(text)) return "这条支线";
+  if (/朋友|同桌|同学|恋爱|生日会|小组/.test(text)) return "这段关系";
+  if (/AI|DeepSeek|算法|软件|智能体|机器人/.test(text)) return "这个新工具";
+  if (/钱|账|预算|费用|合同|家业|订单/.test(text)) return "这笔账";
+  if (/发烧|睡|身体|失眠|请假|撑不住/.test(text)) return "这次停顿";
+  if (/房门|撒谎|沉默|小号|头像|顶嘴/.test(text)) return "这道门";
+  return "这件事";
+}
+
+function makeChoiceCopy(stage, event, choiceId, base, run) {
+  if (!event) return null;
+  const subject = eventSubject(event);
+  const routeHint = event.routeTag || event.tags?.[0] || stage.name;
+  const copies = {
+    press: [
+      `把${subject}拉回正轨`,
+      `你把“${event.title}”重新解释成需要立刻处理的风险。${routeHint}被你按进计划表里，孩子也听懂了：这一次，结果比感受更先被看见。`
+    ],
+    explain: [
+      `把你的担心讲明白`,
+      `你没有只丢下一句“我是为你好”，而是把害怕、现实和底线摊开说。孩子未必同意，但至少知道你不是只想赢过他。`
+    ],
+    listen: [
+      `先听孩子怎么说`,
+      `你把判断往后放了一步，让孩子先说完“${event.title}”到底怎么发生在他身上。问题没有立刻消失，但房间里多了一点能呼吸的空隙。`
+    ],
+    bargain: [
+      `订一个临时约定`,
+      `你们把${subject}写成一份短合同：可以试，但要有条件。它暂时管用，也悄悄提醒孩子，自由常常需要拿表现来换。`
+    ],
+    protect: [
+      `先替孩子挡一下`,
+      `你没有把外面的评价原封不动转交给孩子。关于“${event.title}”，你先关小了噪音，让家短暂地像一个能退回来的地方。`
+    ],
+    handover: [
+      `把决定权递过去`,
+      `你把${subject}的一部分选择交给孩子，也把不确定性一起交出去。你仍然在旁边，但这一次没有替他签字。`
+    ],
+    invest: [
+      `为${subject}追加资源`,
+      `你动用钱、时间或关系，把“${event.title}”往前推了一截。效果很快出现，代价也很快出现：家里的余量被削薄了一层。`
+    ],
+    repair: [
+      `先修补你们之间`,
+      `你暂时不急着解决${subject}，而是先承认这件事已经伤到你们的关系。进度慢了，但孩子看见你没有只维护自己的正确。`
+    ],
+    sideQuest: [
+      `允许它长成支线`,
+      `你没有马上把${subject}塞回主线，而是允许它占用一点时间。它不保证分数，却可能长出一个更像孩子自己的方向。`
+    ],
+    pause: [
+      `让这一轮慢下来`,
+      `你承认现在继续推进只会透支，于是给“${event.title}”按下暂停。世界没有因此让路，但孩子终于不用立刻证明自己没事。`
+    ]
+  };
+  const copy = copies[choiceId];
+  if (!copy) return null;
+  const traitLine = run?.trait?.id === "stubborn" && ["press", "bargain"].includes(choiceId)
+    ? " 这个孩子不太会乖乖吞下安排，所以反弹来得更快。"
+    : "";
+  return [copy[0], `${copy[1]}${traitLine}`];
+}
+
+function makeChildFeedback(choiceId, event, score, run) {
+  const subject = eventSubject(event);
+  const stressed = score.pressure >= 72;
+  const distant = score.bond < 42;
+  const selfStrong = score.self >= 66 || run?.trait?.id === "stubborn";
+  const lines = {
+    press: stressed
+      ? [`孩子说：“我知道要努力，可我现在一听见${subject}就喘不过气。”`, "孩子没有反驳，只是把下一句话咽了回去。"]
+      : [`孩子点点头，说：“好，我再试一次。”但声音里少了一点亮。`, `孩子把${subject}收进书包，也把委屈一起收了进去。`],
+    explain: distant
+      ? [`孩子说：“你讲得都对，可我还是觉得你没站在我这边。”`, "孩子听完了，但没有立刻靠近。"]
+      : [`孩子说：“那你下次能不能先这样跟我说？”`, "孩子没有完全同意，但愿意继续谈。"],
+    listen: selfStrong
+      ? [`孩子说：“你先别急着帮我定义，我可以自己说。”`, "孩子第一次把话说完整，没有马上退回沉默里。"]
+      : [`孩子小声说：“我以为你会骂我。”`, "孩子多说了两句，像试探一块地面能不能站。"],
+    bargain: [`孩子说：“所以我还是要先证明自己，才配有一点选择。”`, `孩子接受了条件，也学会了把${subject}换算成筹码。`],
+    protect: [`孩子说：“这次你没有把我推出去。”`, "孩子松了一口气，但也在看你会不会秋后算账。"],
+    handover: [`孩子说：“那如果我选错了，你还会在吗？”`, `孩子接过${subject}，手有点抖，但没有还回来。`],
+    invest: [`孩子看见你花掉的余量，小声说：“是不是因为我，家里又紧了一点？”`, "资源把路垫平了一些，也让孩子背上新的亏欠感。"],
+    repair: [`孩子说：“我不是一定要你让步，我只是想知道你还听得见我。”`, "你们没有立刻解决问题，但门缝重新开了一点。"],
+    sideQuest: [`孩子眼睛亮了一下：“那我能不能真的试到做完？”`, `这条支线暂时没有成绩，却让孩子像自己多了一点。`],
+    pause: [`孩子说：“我不是不想努力，我只是想先睡一觉。”`, "暂停让计划慢了下来，也让人重新回到计划前面。"]
+  };
+  const pool = lines[choiceId] || [`孩子沉默了一会儿，像在重新理解${subject}和你的关系。`];
+  return pool[Math.floor((run?.random?.() || Math.random()) * pool.length)];
+}
+
+function collectDeltas(beforeScore, afterScore, beforeResources, afterResources) {
+  const names = { academic: "学业", self: "自我", bond: "亲密", pressure: "压力", money: "金钱", time: "时间", patience: "耐心" };
+  return Object.keys(names)
+    .map(key => {
+      const before = beforeScore[key] ?? beforeResources[key];
+      const after = afterScore[key] ?? afterResources[key];
+      const delta = (after || 0) - (before || 0);
+      return delta ? `${names[key]}${delta > 0 ? "+" : ""}${delta}` : "";
+    })
+    .filter(Boolean);
+}
+
 function weightedEvent(stage, score, random, records = [], run = null) {
   const usedTitles = new Set(records.map(record => record.title));
   const stageKeys = [stage.id, ...(stage.routeKeys || [])];
@@ -181,19 +288,29 @@ function weightedEvent(stage, score, random, records = [], run = null) {
   const corePool = content.stages
     .filter(coreStage => stageKeys.includes(coreStage.id))
     .flatMap(coreStage => coreStage.events);
+  const supplementalPool = stageKeys.flatMap(key =>
+    (content.supplementalEvents?.[key] || []).map(event => ({ ...event, supplemental: true }))
+  );
   const rawRoutePool = score.tags.flatMap(tag =>
     stageKeys.flatMap(key =>
       (content.routeEvents[tag]?.[key] || []).map(event => ({ ...event, routeTag: tag }))
     )
   );
   const routePool = rawRoutePool.filter(event => !usedTitles.has(event.title));
-  let pool = stage.events.concat(corePool, routePool).filter(event => !usedTitles.has(event.title));
+  let pool = stage.events.concat(corePool, supplementalPool, routePool).filter(event => !usedTitles.has(event.title));
 
   if (!pool.length) {
-    pool = stage.events.concat(corePool, rawRoutePool);
+    pool = stage.events.concat(corePool, supplementalPool, rawRoutePool);
   }
 
-  if (routePool.length && random() < 0.72) {
+  if (supplementalPool.length && random() < 0.34) {
+    const availableSupplemental = supplementalPool.filter(event => !usedTitles.has(event.title));
+    if (availableSupplemental.length) {
+      return pickOne(availableSupplemental, random);
+    }
+  }
+
+  if (routePool.length && random() < 0.38) {
     return routePool[Math.floor(random() * routePool.length)];
   }
 
@@ -204,6 +321,7 @@ function weightedEvent(stage, score, random, records = [], run = null) {
       if (score.tags.includes(tag)) weight += routePool.includes(event) ? 14 : 5;
     });
     if (routePool.includes(event)) weight += 8;
+    if (event.supplemental) weight += 9;
     if (score.pressure >= 68 && /排名|重点|离家|退场|撒谎/.test(event.title)) weight += 3;
     if (score.self >= 62 && /秘密|兴趣|小摊|入场券|退赛/.test(event.title)) weight += 3;
     if (score.bond >= 62 && /故事|作文|和解|空房间/.test(event.title)) weight += 3;
@@ -260,16 +378,18 @@ function buildRun(wish, seed, mode) {
   };
 }
 
-function getChoice(stage, choiceId) {
+function getChoice(stage, choiceId, event = null, run = null) {
   const base = content.responseTypes[choiceId] || CONTEXTUAL_CHOICES[choiceId];
   const copyKey = [stage.id, ...(stage.routeKeys || [])].find(key => content.stageResponseCopy[key]?.[choiceId]);
   const copy = content.stageResponseCopy[copyKey]?.[choiceId];
+  const eventCopy = makeChoiceCopy(stage, event, choiceId, base, run);
   return {
     id: choiceId,
-    label: copy?.[0] || base.label,
-    text: copy?.[1] || base.text,
+    label: eventCopy?.[0] || copy?.[0] || base.label,
+    text: eventCopy?.[1] || copy?.[1] || base.text,
     effects: base.effects,
-    resources: base.resources || {}
+    resources: base.resources || {},
+    feedback: makeChildFeedback(choiceId, event, run?.score || {}, run)
   };
 }
 
@@ -309,6 +429,7 @@ export {
   clamp,
   describeChild,
   describeRouteLine,
+  collectDeltas,
   getChoice,
   getChoiceIds,
   getEndingCount,

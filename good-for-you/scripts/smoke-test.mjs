@@ -1,4 +1,4 @@
-import { buildRun, getChoice, getChoiceIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding } from "../src/engine.js";
+import { buildRun, getChoice, getChoiceIds, weightedEvent, applyEffects, applyResourceDelta, pickEnding, collectDeltas } from "../src/engine.js";
 import { classifyEvent } from "../src/event-types.js";
 
 function play(wish, seed, mode = "standard") {
@@ -8,12 +8,15 @@ function play(wish, seed, mode = "standard") {
     plan.event = weightedEvent(plan.stage, state.score, state.random, state.records, state);
     const choiceIds = getChoiceIds(plan.event, state);
     const choiceId = choiceIds[state.step % choiceIds.length];
-    const choice = getChoice(plan.stage, choiceId);
+    const choice = getChoice(plan.stage, choiceId, plan.event, state);
     const eventResourceDelta = plan.event.resourceDelta || {};
+    const beforeScore = { ...state.score };
+    const beforeResources = { ...state.resources };
     applyEffects(state.score, plan.event.base);
     applyEffects(state.score, choice.effects);
     applyResourceDelta(state.resources, eventResourceDelta);
     applyResourceDelta(state.resources, choice.resources);
+    const changes = collectDeltas(beforeScore, state.score, beforeResources, state.resources);
     state.records.push({
       age: plan.stage.age,
       title: plan.event.title,
@@ -22,6 +25,8 @@ function play(wish, seed, mode = "standard") {
       routeTag: plan.event.routeTag || "",
       choice: choice.label,
       response: choice.text,
+      childFeedback: choice.feedback,
+      changes,
       resources: { ...state.resources }
     });
     state.step += 1;
@@ -47,6 +52,9 @@ for (const run of runs) {
   if (run.records.some(record => !record.eventType)) {
     throw new Error(`missing event type for ${run.seed}`);
   }
+  if (run.records.some(record => !record.childFeedback || !record.changes.length)) {
+    throw new Error(`missing feedback or changes for ${run.seed}`);
+  }
   if (!run.trait?.name || !run.family?.name || !run.challenge?.name) {
     throw new Error(`missing run variant for ${run.seed}`);
   }
@@ -65,6 +73,7 @@ console.log(JSON.stringify(runs.map(run => ({
   family: run.family.name,
   challenge: run.challenge.name,
   uniqueEvents: new Set(run.records.map(record => record.title)).size,
+  expandedEvents: run.records.filter(record => !record.routeTag && /月嫂|育儿群|班级群|DeepSeek|错题本|房门|倒计时牌|通知书开箱/.test(record.title)).length,
   eventTypes: [...new Set(run.records.map(record => record.eventType))].length,
   contextualChoices: run.records.filter(record => ["动用资源", "修复关系", "允许支线", "暂停一轮"].includes(record.choice)).length
 })), null, 2));

@@ -3,6 +3,7 @@ import {
   applyResourceDelta,
   buildRun,
   clamp,
+  collectDeltas,
   describeChild,
   describeRouteLine,
   getChoice,
@@ -55,6 +56,10 @@ const dom = {
   eventBody: document.querySelector("#eventBody"),
   wishEcho: document.querySelector("#wishEcho"),
   choices: document.querySelector("#choices"),
+  choiceFeedback: document.querySelector("#choiceFeedback"),
+  feedbackText: document.querySelector("#feedbackText"),
+  changeList: document.querySelector("#changeList"),
+  continueButton: document.querySelector("#continueButton"),
   timeline: document.querySelector("#timeline"),
   ticketLabel: document.querySelector("#ticketLabel"),
   endingTitle: document.querySelector("#endingTitle"),
@@ -70,6 +75,7 @@ const dom = {
 };
 
 let state = null;
+let pendingFeedback = null;
 
 function show(screen) {
   [dom.introScreen, dom.playScreen, dom.resultScreen].forEach(item => item.classList.add("hidden"));
@@ -77,8 +83,9 @@ function show(screen) {
 }
 
 function setMeter(name, value) {
-  dom[`${name}Value`].textContent = String(clamp(value));
-  dom[`${name}Bar`].style.width = `${clamp(value)}%`;
+  dom[`${name}Value`].textContent = "隐藏";
+  dom[`${name}Bar`].style.width = "50%";
+  dom[`${name}Bar`].parentElement.classList.add("meter-hidden");
 }
 
 function updateDossier() {
@@ -109,7 +116,7 @@ function renderTimeline() {
     text.className = "event-body";
     age.textContent = record.age;
     title.textContent = record.title;
-    text.textContent = `【${record.eventType}】${record.routeTag ? `由“${record.routeTag}”触发。` : "通用成长事件。"}${record.body} 你的回应：${record.choice}。${record.response}`;
+    text.textContent = `【${record.eventType}】${record.routeTag ? `由“${record.routeTag}”触发。` : "通用成长事件。"}${record.body} 你的回应：${record.choice}。${record.childFeedback}`;
     body.append(title, text);
     item.append(age, body);
     dom.timeline.append(item);
@@ -127,6 +134,8 @@ function describeEffects(effects) {
 function renderStage() {
   updateDossier();
   renderTimeline();
+  pendingFeedback = null;
+  dom.choiceFeedback.classList.add("hidden");
 
   const plan = state.planned[state.step];
   if (!plan) {
@@ -151,30 +160,48 @@ function renderStage() {
 
   dom.choices.replaceChildren();
   getChoiceIds(event, state).forEach(choiceId => {
-    const choice = getChoice(stage, choiceId);
+    const choice = getChoice(stage, choiceId, event, state);
     const button = document.createElement("button");
     const title = document.createElement("strong");
     const text = document.createElement("span");
-    const hint = document.createElement("small");
     button.className = "choice";
     button.type = "button";
     title.textContent = choice.label;
     text.textContent = choice.text;
-    hint.textContent = [describeEffects(choice.effects), describeResources(choice.resources)].filter(Boolean).join(" / ");
-    button.append(title, text, hint);
+    button.append(title, text);
     button.addEventListener("click", () => chooseResponse(choiceId));
     dom.choices.append(button);
   });
 }
 
+function renderChoiceFeedback() {
+  dom.choices.replaceChildren();
+  dom.feedbackText.textContent = pendingFeedback.childFeedback;
+  dom.changeList.replaceChildren();
+  pendingFeedback.changes.forEach(change => {
+    const item = document.createElement("span");
+    item.textContent = change;
+    dom.changeList.append(item);
+  });
+  if (!pendingFeedback.changes.length) {
+    const item = document.createElement("span");
+    item.textContent = "这次没有明显数值变化，但关系里的记忆留下了。";
+    dom.changeList.append(item);
+  }
+  dom.choiceFeedback.classList.remove("hidden");
+}
+
 function chooseResponse(choiceId) {
   const plan = state.planned[state.step];
-  const choice = getChoice(plan.stage, choiceId);
+  const choice = getChoice(plan.stage, choiceId, plan.event, state);
   const eventResourceDelta = plan.event.resourceDelta || {};
+  const beforeScore = { ...state.score };
+  const beforeResources = { ...state.resources };
   applyEffects(state.score, plan.event.base);
   applyEffects(state.score, choice.effects);
   applyResourceDelta(state.resources, eventResourceDelta);
   applyResourceDelta(state.resources, choice.resources);
+  const changes = collectDeltas(beforeScore, state.score, beforeResources, state.resources);
   state.records.push({
     age: plan.stage.age,
     title: plan.event.title,
@@ -183,8 +210,22 @@ function chooseResponse(choiceId) {
     routeTag: plan.event.routeTag || "",
     choice: choice.label,
     response: choice.text,
+    childFeedback: choice.feedback,
+    changes,
     resources: { ...state.resources }
   });
+  pendingFeedback = {
+    childFeedback: choice.feedback,
+    changes
+  };
+  updateDossier();
+  renderTimeline();
+  renderChoiceFeedback();
+}
+
+function continueAfterFeedback() {
+  if (!pendingFeedback) return;
+  pendingFeedback = null;
   state.step += 1;
   renderStage();
 }
@@ -238,6 +279,7 @@ function startRun() {
 
 function restart() {
   state = null;
+  pendingFeedback = null;
   history.replaceState(null, "", location.pathname);
   show(dom.introScreen);
   dom.wishInput.focus();
@@ -254,6 +296,7 @@ dom.startForm.addEventListener("submit", event => {
 
 dom.restartButton.addEventListener("click", restart);
 dom.resultRestartButton.addEventListener("click", restart);
+dom.continueButton.addEventListener("click", continueAfterFeedback);
 
 dom.sameWishButton.addEventListener("click", () => {
   const wish = state?.wish || dom.wishInput.value.trim();

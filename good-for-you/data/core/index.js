@@ -1,4 +1,6 @@
-﻿// Core content pack generated from the original prototype data.
+﻿import { supplementalEvents } from "./expanded-events.js";
+
+// Core content pack generated from the original prototype data.
 // Keep this module data-only: no DOM access and no browser side effects.
 const keywordRules = [
   { words: ["清华", "北大", "名校", "985", "211", "第一", "重点"], effects: { academic: 22, pressure: 20, bond: -8, self: -4 }, tags: ["名校执念"] },
@@ -766,6 +768,7 @@ const corePack = {
   keywordRules,
   responseTypes,
   stageResponseCopy,
+  supplementalEvents,
   stages,
   detailedStages,
   routeEvents,
@@ -776,6 +779,7 @@ export {
   keywordRules,
   responseTypes,
   stageResponseCopy,
+  supplementalEvents,
   stages,
   detailedStages,
   routeEvents,

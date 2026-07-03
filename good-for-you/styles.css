@@ -246,6 +246,10 @@ button:disabled {
   background: #eee3d2;
 }
 
+.meter div.meter-hidden {
+  background: repeating-linear-gradient(90deg, #eee3d2 0 8px, #e2d4bf 8px 14px);
+}
+
 .meter i {
   display: block;
   width: 0;
@@ -369,6 +373,41 @@ button:disabled {
   display: block;
   margin-top: 12px;
   color: var(--red);
+}
+
+.choice-feedback {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--gold);
+  background: #fff6df;
+}
+
+.choice-feedback h4 {
+  margin: 0 0 10px;
+  color: var(--red);
+  font-size: 16px;
+}
+
+.choice-feedback p {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.8;
+}
+
+.change-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+
+.change-list span {
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  background: var(--panel-strong);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .timeline {
