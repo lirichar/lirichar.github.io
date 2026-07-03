@@ -8,6 +8,9 @@ function play(wish, seed, mode = "standard") {
     const plan = state.planned[state.step];
     plan.event = weightedEvent(plan.stage, state.score, state.random, state.records, state);
     const choiceIds = getChoiceIds(plan.event, state);
+    if (choiceIds.length < 6) {
+      throw new Error(`${plan.event.title} has fewer than 6 choices`);
+    }
     const choiceId = choiceIds[state.step % choiceIds.length];
     const choice = getChoice(plan.stage, choiceId, plan.event, state);
     const eventResourceDelta = plan.event.resourceDelta || {};
@@ -78,8 +81,15 @@ if (waterType !== "日常生活") {
 if (/追加资源|风险|计划表|松弛感被/.test(waterChoiceText)) {
   throw new Error(`water event has mismatched choice copy: ${waterChoiceText}`);
 }
-if (waterChoices.length !== 3) {
-  throw new Error(`water event should keep only its three grounded choices, got ${waterChoices.length}`);
+if (waterChoices.length < 6) {
+  throw new Error(`water event should have at least six grounded choices, got ${waterChoices.length}`);
+}
+
+const untypedSupplemental = Object.values(content.supplementalEvents)
+  .flat()
+  .filter(event => !event.type);
+if (untypedSupplemental.length) {
+  throw new Error(`supplemental events missing manual type: ${untypedSupplemental.map(event => event.title).join(", ")}`);
 }
 
 console.log(JSON.stringify(runs.map(run => ({

@@ -46,46 +46,66 @@ const EVENT_TYPES = {
   }
 };
 
-const TYPE_ORDER = [
-  "futureTech",
-  "family",
-  "academic",
-  "bond",
-  "self",
-  "talent",
-  "moneyWork",
-  "relation",
-  "daily"
-];
+const EVENT_TYPE_LABELS = Object.fromEntries(Object.values(EVENT_TYPES).map(type => [type.label, type.label]));
 
-function scoreType(event, stage, type) {
-  let score = 0;
-  const haystack = `${event.title} ${event.body} ${(event.tags || []).join(" ")} ${stage.age} ${stage.name}`;
+const STAGE_TYPE_MAP = {
+  birth: "日常生活",
+  school: "同伴关系",
+  interest: "兴趣天赋",
+  ranking: "学业压力",
+  teen: "自我边界",
+  exam: "学业压力",
+  after: "金钱职业"
+};
 
-  if (type.keywords.test(haystack)) score += type.label === "日常生活" ? 11 : 3;
-  if ((event.tags || []).some(tag => type.tags.includes(tag))) score += 4;
-
-  if (type.label === "学业压力" && (event.base?.academic || 0) > 3) score += 2;
-  if (type.label === "亲子关系" && Math.abs(event.base?.bond || 0) >= 3) score += 2;
-  if (type.label === "自我边界" && (event.base?.self || 0) >= 5) score += 2;
-  if (type.label === "家庭控制" && (event.base?.pressure || 0) >= 7 && (event.base?.bond || 0) < 0) score += 2;
-  if (type.label === "日常生活" && /寒假|暑假|上半年|下半年/.test(stage.age)) score += 1;
-
-  return score;
-}
+const TITLE_TYPE_MAP = {
+  玩水的一下午: "日常生活",
+  睡前故事: "亲子关系",
+  亲戚饭桌: "家庭控制",
+  玩具被收走: "家庭控制",
+  入学面试: "学业压力",
+  第一次反抗: "自我边界",
+  奖状墙: "学业压力",
+  校门口哭声: "亲子关系",
+  兴趣班升级: "兴趣天赋",
+  作文获奖: "亲子关系",
+  同桌风波: "同伴关系",
+  小摊计划: "金钱职业",
+  排名短信: "学业压力",
+  秘密账号: "自我边界",
+  竞赛退场: "学业压力",
+  家业暑假: "金钱职业",
+  重点班门口: "学业压力",
+  早恋传闻: "同伴关系",
+  退赛申请: "兴趣天赋",
+  第一次撒谎: "家庭控制",
+  最后一百天: "学业压力",
+  志愿表: "学业压力",
+  离家一周: "自我边界",
+  深夜和解: "亲子关系",
+  通知书快递: "学业压力",
+  另一张入场券: "金钱职业",
+  空房间: "亲子关系",
+  朋友圈草稿: "家庭控制",
+  突然转学: "同伴关系",
+  旧朋友断线: "同伴关系",
+  身体按下暂停键: "日常生活",
+  失眠周: "日常生活",
+  作品突然出圈: "兴趣天赋",
+  评论区第一次很吵: "兴趣天赋",
+  家里收入变少: "金钱职业",
+  预算会议: "金钱职业",
+  关键老师出现: "兴趣天赋",
+  一次被认真对待: "兴趣天赋",
+  平静的一年: "日常生活"
+};
 
 function classifyEvent(event, stage) {
-  let best = { key: "daily", label: EVENT_TYPES.daily.label, score: 0 };
-
-  TYPE_ORDER.forEach(key => {
-    const type = EVENT_TYPES[key];
-    const score = scoreType(event, stage, type);
-    if (score > best.score) {
-      best = { key, label: type.label, score };
-    }
-  });
-
-  return best.label;
+  if (EVENT_TYPE_LABELS[event.type]) return event.type;
+  if (TITLE_TYPE_MAP[event.title]) return TITLE_TYPE_MAP[event.title];
+  const stageKeys = [stage.id, ...(stage.routeKeys || [])];
+  const stageType = stageKeys.map(key => STAGE_TYPE_MAP[key]).find(Boolean);
+  return stageType || EVENT_TYPES.daily.label;
 }
 
 export { EVENT_TYPES, classifyEvent };
