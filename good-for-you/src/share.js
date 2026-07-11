@@ -1,20 +1,18 @@
-function updateUrl(state) {
-  const params = new URLSearchParams({
-    wish: state.wish,
-    seed: state.seed,
-    mode: state.mode
-  });
+function updateUrl(run) {
+  const params = new URLSearchParams({ wish: run.wish, seed: run.seed, v: "2" });
   history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
 }
 
-function makeShareText(state) {
+function makeShareText(run) {
+  const ending = run.ending;
   return [
-    `我在《我都是为了你好》里输入：${state.wish}`,
-    `系统判定我是：${state.parent}`,
-    `孩子走向：${state.ending.title}`,
-    `种子：${state.seed}`,
-    location.href,
-    state.ending.hook
+    `我对孩子说：“${run.wish}”`,
+    `同一个孩子走到最后，拿到：${ending.ticket.title}`,
+    `系统说我成了：${ending.parent.title}`,
+    `我们后来：${ending.relationship.title}`,
+    `孩子档案号：${run.seed}`,
+    ending.hook,
+    location.href
   ].join("\n");
 }
 

@@ -3,179 +3,192 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="输入一句对孩子的期待，经历一段从幼年到高考后的文字养育人生。">
     <title>我都是为了你好</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="app">
-      <section class="screen intro" id="introScreen">
-        <div class="intro-copy">
-          <span class="stamp">正式版骨架 0.2</span>
-          <h1>我都是为了你好</h1>
-          <p>输入一句你对孩子的期待。系统会把这句话解析成家庭画像和孩子底色，再用随机种子生成一条从出生到高考后的成长路线。</p>
-        </div>
+    <main class="game-shell">
+      <section class="screen intro-screen" id="introScreen">
+        <header class="brandbar">
+          <span class="edition">V2 纵向切片</span>
+          <span class="brand-note">家庭期待文字模拟</span>
+        </header>
 
-        <form class="start-form" id="startForm">
-          <label for="wishInput">你对孩子说的第一句话</label>
-          <textarea id="wishInput" maxlength="90" placeholder="例：我希望你考上清华北大，别像我一样辛苦。"></textarea>
-
-          <div class="field-grid">
-            <div>
-              <label for="seedInput">随机种子</label>
-              <div class="seed-row">
-                <input id="seedInput" type="text" maxlength="20" placeholder="留空自动生成">
-                <button class="icon-button" type="button" id="rollSeedButton" title="换一个种子" aria-label="换一个种子">↻</button>
-              </div>
-            </div>
-            <div>
-              <label for="modeSelect">局长</label>
-              <select id="modeSelect">
-                <option value="standard">标准局：五十四个阶段</option>
-                <option value="quick">速通局：七个阶段</option>
-              </select>
-            </div>
+        <div class="intro-layout">
+          <div class="title-block">
+            <p class="eyebrow">在孩子开口以前，大人已经替他想象过未来。</p>
+            <h1>我都是<br>为了你好</h1>
+            <p class="intro-lede">写下一句你真心想对孩子说的话。接下来十八年，它会一次次换一种样子回来。</p>
           </div>
 
-          <button class="primary" type="submit">开始这一生</button>
-        </form>
+          <form class="start-form" id="startForm">
+            <div class="form-heading">
+              <span>家庭档案 001</span>
+              <strong>第一句话</strong>
+            </div>
+            <label for="wishInput">你对孩子的期待</label>
+            <textarea id="wishInput" maxlength="100" required placeholder="我希望你以后过得比我好。"></textarea>
+
+            <label for="seedInput">孩子档案号</label>
+            <div class="seed-row">
+              <input id="seedInput" type="text" maxlength="20" autocomplete="off" aria-describedby="seedHint">
+              <button class="icon-button" type="button" id="rollSeedButton" title="更换孩子档案号" aria-label="更换孩子档案号">↻</button>
+            </div>
+            <p class="field-note" id="seedHint">同一个档案号，孩子与家庭底牌保持不变。</p>
+
+            <button class="primary start-button" type="submit">
+              <span>开始这一生</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
       </section>
 
-      <section class="screen play hidden" id="playScreen" aria-live="polite">
-        <header class="topbar">
+      <section class="screen play-screen hidden" id="playScreen" aria-live="polite">
+        <header class="game-header">
           <div>
-            <span class="stamp" id="seedBadge"></span>
-            <h2>成长档案</h2>
+            <span class="mini-brand">我都是为了你好</span>
+            <strong id="seedBadge"></strong>
           </div>
           <button class="secondary" id="restartButton" type="button">重新开局</button>
         </header>
 
-        <section class="dossier">
-          <div>
-            <span>父母画像</span>
-            <strong id="parentType"></strong>
-          </div>
-          <div>
-            <span>孩子底色 / 特质</span>
-            <strong id="childType"></strong>
-          </div>
-          <div>
-            <span>家庭底色</span>
-            <strong id="tagLine"></strong>
-          </div>
-          <div>
-            <span>路线 / 隐藏挑战</span>
-            <strong id="routeLine"></strong>
-          </div>
-        </section>
+        <nav class="chapter-track" id="chapterTrack" aria-label="人生章节"></nav>
 
-        <section class="meters" aria-label="属性">
-          <div class="meter">
-            <span>学业</span>
-            <div><i id="academicBar"></i></div>
-            <strong id="academicValue"></strong>
-          </div>
-          <div class="meter">
-            <span>自我</span>
-            <div><i id="selfBar"></i></div>
-            <strong id="selfValue"></strong>
-          </div>
-          <div class="meter">
-            <span>亲密</span>
-            <div><i id="bondBar"></i></div>
-            <strong id="bondValue"></strong>
-          </div>
-          <div class="meter">
-            <span>压力</span>
-            <div><i id="pressureBar"></i></div>
-            <strong id="pressureValue"></strong>
-          </div>
-          <div class="meter resource-meter">
-            <span>金钱</span>
-            <div><i id="moneyBar"></i></div>
-            <strong id="moneyValue"></strong>
-          </div>
-          <div class="meter resource-meter">
-            <span>时间</span>
-            <div><i id="timeBar"></i></div>
-            <strong id="timeValue"></strong>
-          </div>
-          <div class="meter resource-meter">
-            <span>耐心</span>
-            <div><i id="patienceBar"></i></div>
-            <strong id="patienceValue"></strong>
-          </div>
-        </section>
+        <div class="play-layout">
+          <article class="scene-panel">
+            <div class="scene-meta">
+              <span id="nodeProgress"></span>
+              <span id="sceneAge"></span>
+            </div>
+            <div class="scene-classification">
+              <span id="sceneMode"></span>
+              <span id="sceneRoute"></span>
+            </div>
+            <p class="before-line" id="sceneBefore"></p>
+            <h2 id="sceneTitle"></h2>
+            <p class="scene-body" id="sceneBody"></p>
+            <blockquote class="wish-echo" id="wishEcho"></blockquote>
 
-        <section class="stage-card" id="stageCard">
-          <div class="stage-meta">
-            <span id="stageIndex"></span>
-            <span id="stageAge"></span>
-          </div>
-          <h3 id="eventTitle"></h3>
-          <div class="route-badge" id="eventRoute"></div>
-          <p id="eventBody"></p>
-          <div class="echo" id="wishEcho"></div>
-        </section>
+            <section class="decision-area" id="decisionArea">
+              <h3 id="scenePrompt"></h3>
+              <div class="choices" id="choices"></div>
+            </section>
 
-        <section class="choice-panel">
-          <h3>你会怎么回应？</h3>
-          <div class="choices" id="choices"></div>
-          <div class="choice-feedback hidden" id="choiceFeedback">
-            <h4>孩子的反馈</h4>
-            <p id="feedbackText"></p>
-            <div class="change-list" id="changeList"></div>
-            <button class="primary" id="continueButton" type="button">继续</button>
-          </div>
-        </section>
+            <section class="feedback hidden" id="feedbackPanel">
+              <div class="feedback-child">
+                <span>孩子说</span>
+                <p id="feedbackChild"></p>
+              </div>
+              <dl class="feedback-details">
+                <div>
+                  <dt>你注意到</dt>
+                  <dd id="feedbackNotice"></dd>
+                </div>
+                <div>
+                  <dt>这件事被记成</dt>
+                  <dd id="feedbackMemory"></dd>
+                </div>
+                <div>
+                  <dt>后来</dt>
+                  <dd id="feedbackConsequence"></dd>
+                </div>
+              </dl>
+              <button class="primary" id="continueButton" type="button">时间继续 →</button>
+            </section>
+          </article>
 
-        <section class="log-panel">
-          <h3>已经发生</h3>
-          <ol class="timeline" id="timeline"></ol>
-        </section>
+          <aside class="case-file">
+            <section class="expectation-file">
+              <div class="aside-heading">
+                <span>父母带进来的</span>
+                <strong id="wishTone"></strong>
+              </div>
+              <dl>
+                <div><dt>承诺</dt><dd id="wishPromise"></dd></div>
+                <div><dt>害怕</dt><dd id="wishFear"></dd></div>
+                <div><dt>盲区</dt><dd id="wishBlindSpot"></dd></div>
+              </dl>
+            </section>
+
+            <section class="world-file">
+              <div class="aside-heading">
+                <span>这个孩子带来的</span>
+                <strong id="childProfile"></strong>
+              </div>
+              <p id="childDescription"></p>
+              <div class="route-list" id="routeList"></div>
+            </section>
+
+            <section class="timeline-file">
+              <div class="aside-heading">
+                <span>已经发生</span>
+                <strong><span id="timelineCount">0</span> / 36</strong>
+              </div>
+              <ol class="timeline" id="timeline"></ol>
+            </section>
+          </aside>
+        </div>
       </section>
 
-      <section class="screen result hidden" id="resultScreen" aria-live="polite">
-        <header class="topbar">
+      <section class="screen result-screen hidden" id="resultScreen" aria-live="polite">
+        <header class="game-header">
           <div>
-            <span class="stamp" id="resultSeedBadge"></span>
-            <h2>最终结果</h2>
+            <span class="mini-brand">十八年后</span>
+            <strong id="resultSeedBadge"></strong>
           </div>
           <button class="secondary" id="resultRestartButton" type="button">重新开局</button>
         </header>
 
-        <section class="ticket" id="ticketPanel">
-          <div class="ticket-label" id="ticketLabel"></div>
+        <article class="ticket" id="ticketPanel">
+          <div class="ticket-topline">
+            <span id="ticketLabel"></span>
+            <span>家庭档案终页</span>
+          </div>
           <h2 id="endingTitle"></h2>
           <p id="endingText"></p>
-          <p class="reflection" id="reflectionText"></p>
+        </article>
+
+        <section class="ending-layers">
+          <article>
+            <span>孩子成为了</span>
+            <h3 id="innerTitle"></h3>
+            <p id="innerText"></p>
+          </article>
+          <article>
+            <span>你们后来</span>
+            <h3 id="relationshipTitle"></h3>
+            <p id="relationshipText"></p>
+          </article>
+          <article>
+            <span>你成为了</span>
+            <h3 id="parentPortraitTitle"></h3>
+            <p id="parentPortraitText"></p>
+          </article>
         </section>
 
-        <section class="result-grid">
-          <div class="panel">
-            <h3>父母画像</h3>
-            <p id="resultParent"></p>
-          </div>
-          <div class="panel">
-            <h3>孩子留下的话</h3>
-            <p id="childLine"></p>
-          </div>
-          <div class="panel">
-            <h3>评论区开局</h3>
-            <p id="commentHook"></p>
-          </div>
-          <div class="panel">
-            <h3>结局收集</h3>
-            <p id="collectionValue"></p>
-          </div>
+        <section class="letter-section">
+          <span class="letter-label">孩子留给你的话</span>
+          <p id="childLetter"></p>
         </section>
 
-        <section class="share">
-          <h3>复制分享文本</h3>
-          <textarea id="shareText" readonly></textarea>
+        <section class="reflection-section">
+          <p id="reflectionText"></p>
+          <p class="collection" id="collectionValue"></p>
+        </section>
+
+        <details class="full-life">
+          <summary>回看这 36 个生活节点</summary>
+          <ol class="result-timeline" id="resultTimeline"></ol>
+        </details>
+
+        <section class="share-section">
+          <p id="sharePreview"></p>
           <div class="actions">
-            <button class="secondary" id="copyButton" type="button">复制</button>
-            <button class="secondary" id="sameWishButton" type="button">同一句话再来一次</button>
-            <button class="secondary" id="reviewButton" type="button">回看成长档案</button>
+            <button class="primary" id="copyButton" type="button">复制这一生</button>
+            <button class="secondary" id="sameWorldButton" type="button">同一个孩子，换句话</button>
+            <button class="secondary" id="newWorldButton" type="button">同一句话，换个孩子</button>
           </div>
         </section>
       </section>

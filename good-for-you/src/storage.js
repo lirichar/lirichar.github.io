@@ -1,8 +1,9 @@
-const ENDINGS_KEY = "goodForYou.endings";
+const ENDINGS_KEY = "goodForYou.v2.endings";
 
 function getCollection() {
   try {
-    return JSON.parse(localStorage.getItem(ENDINGS_KEY) || "[]");
+    const value = JSON.parse(localStorage.getItem(ENDINGS_KEY) || "[]");
+    return Array.isArray(value) ? value : [];
   } catch {
     return [];
   }
