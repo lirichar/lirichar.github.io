@@ -16,11 +16,12 @@ import {
 } from "./v2/engine.js";
 import { makeShareText, updateUrl } from "./share.js";
 import { getCollection, saveEnding } from "./storage.js";
+import { parseExpectation } from "./v2/parser.js";
 
 let state = null;
 
 const dom = Object.fromEntries([
-  "introScreen", "playScreen", "resultScreen", "startForm", "wishInput", "seedInput", "rollSeedButton",
+  "introScreen", "playScreen", "resultScreen", "startForm", "wishInput", "semanticPreview", "semanticRoute", "semanticDetails", "seedInput", "rollSeedButton",
   "seedBadge", "restartButton", "chapterTrack", "nodeProgress", "sceneAge", "sceneMode", "sceneRoute",
   "sceneBefore", "sceneTitle", "sceneBody", "wishEcho", "decisionArea", "scenePrompt", "choices",
   "feedbackPanel", "feedbackChild", "feedbackNotice", "feedbackMemory", "feedbackConsequence", "feedbackScript", "continueButton",
@@ -43,6 +44,18 @@ function createTextElement(tag, className, text) {
   if (className) element.className = className;
   element.textContent = text;
   return element;
+}
+
+function renderSemanticPreview() {
+  const wish = dom.wishInput.value.trim();
+  dom.semanticPreview.classList.toggle("hidden", !wish);
+  if (!wish) return;
+  const analysis = parseExpectation(wish);
+  const details = [analysis.tone, analysis.confidence];
+  if (analysis.matchedWords.length) details.push(`抓住：${analysis.matchedWords.slice(0, 4).join("、")}`);
+  if (analysis.negatedWords.length) details.push(`已排除：${analysis.negatedWords.slice(0, 3).join("、")}`);
+  dom.semanticRoute.textContent = analysis.semanticLabel;
+  dom.semanticDetails.textContent = details.join(" · ");
 }
 
 function renderChapterTrack() {
@@ -240,6 +253,7 @@ function returnToIntro(keepWorld = false) {
     dom.wishInput.value = state.wish;
     dom.seedInput.value = keepWorld ? state.seed : makeSeed();
   }
+  renderSemanticPreview();
   show(dom.introScreen);
   dom.wishInput.focus();
   dom.wishInput.select();
@@ -262,6 +276,7 @@ dom.startForm.addEventListener("submit", event => {
   event.preventDefault();
   startWithValues(dom.wishInput.value, dom.seedInput.value);
 });
+dom.wishInput.addEventListener("input", renderSemanticPreview);
 dom.rollSeedButton.addEventListener("click", () => {
   dom.seedInput.value = makeSeed();
 });
@@ -276,6 +291,7 @@ const params = new URLSearchParams(location.search);
 const bootWish = params.get("wish");
 const bootSeed = params.get("seed");
 dom.seedInput.value = bootSeed || makeSeed();
+renderSemanticPreview();
 if (bootWish && bootSeed) {
   startWithValues(bootWish, bootSeed);
 }

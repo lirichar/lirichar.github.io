@@ -109,11 +109,122 @@ const FALLBACK = {
   startingEffects: { competence: 1, agency: -1, safety: 1 }
 };
 
-function motifScore(wish, motif) {
-  return motif.words.reduce((score, word) => {
-    if (!wish.includes(word)) return score;
-    return score + 2 + Math.min(2, Math.floor(word.length / 3));
-  }, 0);
+const MOTIF_NAMES = {
+  better_life: "过得比父母更好",
+  achievement: "成绩与成就",
+  obedience: "听话与秩序",
+  happiness: "快乐与自由",
+  security: "稳定与安全",
+  wealth: "财富与成功",
+  talent: "天赋与热爱",
+  relationship: "亲密与陪伴",
+  ordinary: "开放的好生活"
+};
+
+const EXTRA_WORDS = {
+  better_life: ["有出息", "少走弯路", "活得更好", "不重蹈覆辙"],
+  achievement: ["分数", "学业", "高考", "考研", "学历", "重点大学", "学霸"],
+  obedience: ["服从", "守规矩", "听我的", "别惹事", "安分"],
+  happiness: ["身心健康", "平凡", "普通", "随心", "自在", "不内耗"],
+  security: ["公务员", "编制", "有保障", "安稳", "别冒险"],
+  wealth: ["财富", "经济独立", "财务自由", "事业有成", "逆袭"],
+  talent: ["热爱", "梦想", "创作", "特长", "理想"],
+  relationship: ["不孤独", "有人陪", "信任", "愿意回家", "回来的家", "好好相处", "秘密"]
+};
+
+const NEGATION_CUES = ["不是非得", "没必要", "不要求", "不强求", "不在乎", "不看重", "不需要", "不希望", "不必", "不用", "无需", "不求", "不要", "不想", "别", "无所谓"];
+const CONTRAST_MARKERS = /(?:但是|不过|然而|可是|而是|但|只是)/g;
+const SELF_NEGATING_PHRASES = new Set(["别受苦", "不要像我", "别太累", "别让我操心", "不孤独", "不内耗", "不重蹈覆辙", "别冒险"]);
+
+function normalizeWish(input) {
+  return String(input || "")
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/gu, character => String.fromCharCode(character.charCodeAt(0) - 0xfee0))
+    .replace(/[\u200B-\u200D\uFEFF]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function splitClauses(wish) {
+  const marked = wish.replace(CONTRAST_MARKERS, marker => `。${marker}`);
+  return marked
+    .split(/[。！？!?；;，,]+/u)
+    .map((text, index) => {
+      const clean = text.trim();
+      const contrast = /^(但是|不过|然而|可是|而是|但|只是)/u.test(clean);
+      const priority = contrast || /(?:只希望|只要|真正|最重要|归根结底|说到底)/u.test(clean);
+      const concession = /^(虽然|即使|哪怕)/u.test(clean);
+      return { text: clean, index, weight: priority ? 1.65 : concession ? 0.65 : 1 };
+    })
+    .filter(clause => clause.text);
+}
+
+function isNegated(text, index, word) {
+  if (SELF_NEGATING_PHRASES.has(word)) return false;
+  const prefix = text.slice(Math.max(0, index - 8), index);
+  return NEGATION_CUES.some(cue => {
+    const cueIndex = prefix.lastIndexOf(cue);
+    return cueIndex >= 0 && prefix.length - cueIndex - cue.length <= 4;
+  });
+}
+
+function wordEvidence(clause, word) {
+  let cursor = 0;
+  let positive = 0;
+  let negative = 0;
+  let found = false;
+  while (cursor < clause.text.length) {
+    const index = clause.text.indexOf(word, cursor);
+    if (index < 0) break;
+    found = true;
+    const base = 2 + Math.min(2, Math.floor(word.length / 3));
+    const emphasis = /(?:最|更|一定要|必须|特别|真正)$/u.test(clause.text.slice(Math.max(0, index - 4), index)) ? 1.25 : 1;
+    const suffix = clause.text.slice(index + word.length, index + word.length + 6);
+    const postNegated = /^(?:不重要|无所谓|不在乎|不算|不是重点|都行|都可以)/u.test(suffix);
+    if (isNegated(clause.text, index, word) || postNegated) negative += base * clause.weight;
+    else positive += base * clause.weight * emphasis;
+    cursor = index + Math.max(1, word.length);
+  }
+  return { found, positive, negative };
+}
+
+function scoreMotif(clauses, motif) {
+  const words = [...motif.words, ...(EXTRA_WORDS[motif.id] || [])];
+  const activeWords = [];
+  const negatedWords = [];
+  let positive = 0;
+  let negative = 0;
+  clauses.forEach(clause => words.forEach(word => {
+    const evidence = wordEvidence(clause, word);
+    positive += evidence.positive;
+    negative += evidence.negative;
+    if (evidence.positive > 0) activeWords.push(word);
+    if (evidence.negative > 0) negatedWords.push(word);
+  }));
+  return {
+    motif,
+    score: Math.max(0, positive - negative * 1.15),
+    positive,
+    negative,
+    activeWords: [...new Set(activeWords)],
+    negatedWords: [...new Set(negatedWords)]
+  };
+}
+
+function hasActiveCue(clauses, cues) {
+  return clauses.some(clause => cues.some(cue => {
+    const index = clause.text.indexOf(cue);
+    if (index < 0) return false;
+    return !isNegated(clause.text, index, cue);
+  }));
+}
+
+function semanticConfidence(scored, primary) {
+  if (primary.id === FALLBACK.id) return "开放语义";
+  const first = scored[0]?.score || 0;
+  const second = scored[1]?.score || 0;
+  if (scored.length === 1) return first >= 3 ? "语义明确" : "语义较弱";
+  if (first >= 5 && first >= second * 1.45) return "语义明确";
+  return "复合期待";
 }
 
 function mergeEffects(primary, secondary, command, compensation) {
@@ -136,14 +247,18 @@ function mergeEffects(primary, secondary, command, compensation) {
 }
 
 function parseExpectation(input) {
-  const wish = input.trim();
+  const wish = normalizeWish(input);
+  const clauses = splitClauses(wish);
   const scored = MOTIFS
-    .map(motif => ({ motif, score: motifScore(wish, motif) }))
-    .filter(item => item.score > 0)
+    .map(motif => scoreMotif(clauses, motif))
+    .filter(item => item.positive > 0 || item.negative > 0)
     .sort((left, right) => right.score - left.score || MOTIFS.indexOf(left.motif) - MOTIFS.indexOf(right.motif));
-  const primary = scored[0]?.motif || FALLBACK;
-  const secondary = scored.find(item => item.motif.id !== primary.id)?.motif || null;
-  const command = /必须|一定|只能|不许|不能|给我|务必|绝对/.test(wish);
+  const positiveScored = scored.filter(item => item.score > 0.5);
+  const primaryItem = positiveScored[0];
+  const primary = primaryItem?.motif || FALLBACK;
+  const secondaryItem = positiveScored.find((item, index) => index > 0 && item.score >= Math.max(2, (primaryItem?.score || 0) * 0.35));
+  const secondary = secondaryItem?.motif || null;
+  const command = hasActiveCue(clauses, ["必须", "一定", "只能", "不许", "不能", "给我", "务必", "绝对"]);
   const compensation = /别像我|比我|我当年|我吃过|替我|没做到|不要像我/.test(wish);
   const gentle = /希望|愿意|可以|只要|就好|喜欢/.test(wish) && !command;
 
@@ -153,8 +268,16 @@ function parseExpectation(input) {
   else if (compensation) tone = "补偿式愿望";
   else if (gentle) tone = "托底式愿望";
 
-  const pullScores = Object.fromEntries(MOTIFS.map(motif => [motif.pull, motifScore(wish, motif)]));
-  const matchedWords = [...new Set(scored.flatMap(item => item.motif.words.filter(word => wish.includes(word))))];
+  const pullScores = Object.fromEntries(MOTIFS.map(motif => {
+    const evidence = scored.find(item => item.motif.id === motif.id);
+    return [motif.pull, Math.round((evidence?.score || 0) * 100) / 100];
+  }));
+  const matchedWords = [...new Set(positiveScored.flatMap(item => item.activeWords))];
+  const negatedWords = [...new Set(scored.flatMap(item => item.negatedWords))];
+  const confidence = semanticConfidence(positiveScored, primary);
+  const semanticLabel = secondary
+    ? `${MOTIF_NAMES[primary.id]}，兼有${MOTIF_NAMES[secondary.id]}`
+    : MOTIF_NAMES[primary.id];
 
   return {
     wish,
@@ -165,6 +288,10 @@ function parseExpectation(input) {
     secondaryPull: secondary?.pull || "",
     pullScores,
     matchedWords,
+    negatedWords,
+    clauses: clauses.map(clause => clause.text),
+    confidence,
+    semanticLabel,
     promise: secondary ? `${primary.promise}，也${secondary.promise}` : primary.promise,
     fear: compensation ? `${primary.fear}，尤其怕那些旧日辛苦再次发生` : primary.fear,
     blindSpot: command ? `${primary.blindSpot}；语气越确定，孩子越难告诉你不同答案` : primary.blindSpot,
@@ -179,4 +306,4 @@ function parseExpectation(input) {
   };
 }
 
-export { FALLBACK, MOTIFS, parseExpectation };
+export { FALLBACK, MOTIFS, MOTIF_NAMES, parseExpectation };

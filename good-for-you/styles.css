@@ -206,6 +206,32 @@ textarea {
   line-height: 1.7;
 }
 
+.semantic-preview {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--blue);
+  background: rgba(62, 98, 137, 0.08);
+}
+
+.semantic-preview span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.semantic-preview strong {
+  font-family: "STSong", "Songti SC", serif;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.semantic-preview p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
 input {
   height: 44px;
   padding: 0 12px;

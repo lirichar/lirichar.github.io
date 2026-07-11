@@ -28,7 +28,12 @@
               <strong>第一句话</strong>
             </div>
             <label for="wishInput">你对孩子的期待</label>
-            <textarea id="wishInput" maxlength="100" required placeholder="我希望你以后过得比我好。"></textarea>
+            <textarea id="wishInput" maxlength="100" required aria-describedby="semanticPreview" placeholder="我希望你以后过得比我好。"></textarea>
+            <div class="semantic-preview hidden" id="semanticPreview" aria-live="polite">
+              <span>这句话被听成</span>
+              <strong id="semanticRoute"></strong>
+              <p id="semanticDetails"></p>
+            </div>
 
             <label for="seedInput">孩子档案号</label>
             <div class="seed-row">

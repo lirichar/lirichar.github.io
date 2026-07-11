@@ -110,6 +110,33 @@ MOTIFS.forEach(motif => {
   }
 });
 
+const semanticCases = [
+  { wish: "我不要求你考名校，只要你快乐、健康、自由。", primary: "happiness", negated: "名校", command: false },
+  { wish: "成绩不重要，我更希望你健康快乐。", primary: "happiness", negated: "成绩", command: false },
+  { wish: "我不希望你必须优秀，平凡开心就好。", primary: "happiness", negated: "优秀", command: false },
+  { wish: "一定要听话懂事，别给家里惹事。", primary: "obedience", command: true },
+  { wish: "找个稳定工作也行，不过最重要的是你能做自己。", primary: "talent", command: false },
+  { wish: "我希望你别像我一样吃苦，以后过得比我好。", primary: "better_life", command: false },
+  { wish: "考不考名校都行，健康快乐最重要。", primary: "happiness", negated: "名校", command: false },
+  { wish: "愿你有可以回来的家，也有不必告诉我的秘密。", primary: "relationship", command: false }
+];
+
+semanticCases.forEach(testCase => {
+  const parsed = parseExpectation(testCase.wish);
+  if (parsed.primary !== testCase.primary) {
+    throw new Error(`semantic parse mismatch for “${testCase.wish}”: expected ${testCase.primary}, got ${parsed.primary}`);
+  }
+  if (parsed.command !== testCase.command) {
+    throw new Error(`command scope mismatch for “${testCase.wish}”: expected ${testCase.command}, got ${parsed.command}`);
+  }
+  if (testCase.negated && !parsed.negatedWords.includes(testCase.negated)) {
+    throw new Error(`failed to retain negated concept ${testCase.negated} for “${testCase.wish}”`);
+  }
+  if (!parsed.semanticLabel || !parsed.confidence || !parsed.clauses.length) {
+    throw new Error(`semantic metadata missing for “${testCase.wish}”`);
+  }
+});
+
 const fallbackExpectation = buildRun("愿你成为一个善良、清醒的人。", "FALLBACK");
 if (fallbackExpectation.scenes[4].id !== "expectation_ordinary") {
   throw new Error("fallback expectation did not receive its own process scene");
@@ -205,7 +232,8 @@ console.log(JSON.stringify({
     childArcs: childArcs.length,
     familyArcs: familyArcs.length,
     eraArcs: eraArcs.length,
-    expectationProfiles: expectationProfiles.length
+    expectationProfiles: expectationProfiles.length,
+    semanticCases: semanticCases.length
   },
   simulation: {
     runs: runs.length,
