@@ -13,7 +13,8 @@ const required = [
   "src/v2/parser.js",
   "src/v2/random.js",
   "data/v2/core.js",
-  "data/v2/dlc-2026.js"
+  "data/v2/dlc-2026.js",
+  "data/v2/expectations.js"
 ];
 
 required.forEach(path => check(existsSync(path), `Missing deployment file: ${path}`));

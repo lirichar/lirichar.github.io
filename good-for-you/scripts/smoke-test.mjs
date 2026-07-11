@@ -1,5 +1,7 @@
 import { childArcs, childProfiles, familyArcs, finalScene, openingScene } from "../data/v2/core.js";
 import { eraArcs } from "../data/v2/dlc-2026.js";
+import { profiles as expectationProfiles } from "../data/v2/expectations.js";
+import { MOTIFS, parseExpectation } from "../src/v2/parser.js";
 import {
   advanceRun,
   buildRun,
@@ -21,8 +23,20 @@ function allScenes() {
     finalScene,
     ...childArcs.flatMap(arc => arc.scenes),
     ...familyArcs.flatMap(arc => arc.scenes),
-    ...eraArcs.flatMap(arc => arc.scenes)
+    ...eraArcs.flatMap(arc => arc.scenes),
+    ...expectationProfiles.map(profile => profile.scene)
   ];
+}
+
+function auditChoice(targetId, option, choiceIds) {
+  REQUIRED_CHOICE_FIELDS.forEach(field => {
+    if (!option[field]) throw new Error(`${targetId}.${option.id || "unknown"} lacks ${field}`);
+  });
+  if (choiceIds.has(option.id)) throw new Error(`${targetId} repeats choice ${option.id}`);
+  choiceIds.add(option.id);
+  Object.keys(option.effects || {}).forEach(key => {
+    if (!VALID_METRICS.has(key)) throw new Error(`${targetId}.${option.id} uses unknown metric ${key}`);
+  });
 }
 
 function auditContent() {
@@ -47,15 +61,18 @@ function auditContent() {
 
     const choiceIds = new Set();
     targetScene.choices.forEach(option => {
-      REQUIRED_CHOICE_FIELDS.forEach(field => {
-        if (!option[field]) throw new Error(`${targetScene.id}.${option.id || "unknown"} lacks ${field}`);
-      });
-      if (choiceIds.has(option.id)) throw new Error(`${targetScene.id} repeats choice ${option.id}`);
-      choiceIds.add(option.id);
-      Object.keys(option.effects || {}).forEach(key => {
-        if (!VALID_METRICS.has(key)) throw new Error(`${targetScene.id}.${option.id} uses unknown metric ${key}`);
-      });
+      auditChoice(targetScene.id, option, choiceIds);
     });
+  });
+
+  if (expectationProfiles.length < 8) throw new Error("too few expectation profiles");
+  expectationProfiles.forEach(profile => {
+    if (!profile.finalIntro || !profile.outcomes?.inherited || !profile.outcomes?.contested || !profile.outcomes?.rewritten) {
+      throw new Error(`${profile.id} lacks complete expectation outcomes`);
+    }
+    if (profile.finalChoices.length < 2) throw new Error(`${profile.id} lacks final expectation choices`);
+    const ids = new Set();
+    profile.finalChoices.forEach(option => auditChoice(`${profile.id}.final`, option, ids));
   });
 }
 
@@ -85,14 +102,56 @@ function worldSignature(runOrWorld) {
 
 auditContent();
 
+MOTIFS.forEach(motif => {
+  const parsed = parseExpectation(`我希望你${motif.words[0]}。`);
+  if (parsed.primary !== motif.id) throw new Error(`failed to identify expectation motif ${motif.id}: ${parsed.primary}`);
+  if (!parsed.lens || !parsed.childTranslation || !parsed.counterQuestion) {
+    throw new Error(`${motif.id} lacks gameplay-facing expectation interpretation`);
+  }
+});
+
+const fallbackExpectation = buildRun("愿你成为一个善良、清醒的人。", "FALLBACK");
+if (fallbackExpectation.scenes[4].id !== "expectation_ordinary") {
+  throw new Error("fallback expectation did not receive its own process scene");
+}
+
 const sameChildA = buildRun("我希望你必须考上名校。", "SAMECHILD");
 const sameChildB = buildRun("我只希望你快乐自由。", "SAMECHILD");
 if (worldSignature(sameChildA) !== worldSignature(sameChildB)) {
   throw new Error("changing the expectation changed the child or world for the same seed");
 }
+if (sameChildA.scenes[4].id === sameChildB.scenes[4].id) {
+  throw new Error("different expectations produced the same expectation-specific scene");
+}
+if (JSON.stringify(sameChildA.metrics) === JSON.stringify(sameChildB.metrics)) {
+  throw new Error("different expectations produced identical starting family climate");
+}
 const openingA = getChoiceOptions(sameChildA, sameChildA.scenes[0]).map(option => option.id).join(",");
 const openingB = getChoiceOptions(sameChildB, sameChildB.scenes[0]).map(option => option.id).join(",");
 if (openingA === openingB) throw new Error("different expectations produced identical opening responses");
+const happinessImpulse = getChoiceOptions(sameChildB, sameChildB.scenes[0]).find(option => option.impulse);
+if (!["protect", "avoid", "control"].includes(happinessImpulse.stance)) {
+  throw new Error(`happiness blind spot selected an invalid impulse stance: ${happinessImpulse.stance}`);
+}
+
+sameChildA.step = 11;
+sameChildB.step = 11;
+if (!getChoiceOptions(sameChildA).some(option => option.expectationSpecific)) {
+  throw new Error("achievement ending did not surface an expectation-specific response");
+}
+if (!getChoiceOptions(sameChildB).some(option => option.expectationSpecific)) {
+  throw new Error("happiness ending did not surface an expectation-specific response");
+}
+
+const inputPathA = play("我希望你必须考上名校。", "SAMECHILD");
+const inputPathB = play("我只希望你快乐自由。", "SAMECHILD");
+if (inputPathA.records[4].title === inputPathB.records[4].title) {
+  throw new Error("different expectations did not change the age-11 process event");
+}
+if (inputPathA.ending.expectation.title === inputPathB.ending.expectation.title) {
+  throw new Error("different expectations produced identical expectation outcomes");
+}
+if (!inputPathA.records.every(record => record.scriptEcho)) throw new Error("missing expectation echo in choice records");
 
 const worldA = makeWorld("WORLD-A");
 const worldB = makeWorld("WORLD-B");
@@ -141,10 +200,12 @@ if (saturated.length > 12) throw new Error(`too many simulations saturated hidde
 console.log(JSON.stringify({
   content: {
     scenes: allScenes().length,
-    authoredChoices: allScenes().reduce((sum, targetScene) => sum + targetScene.choices.length, 0),
+    authoredChoices: allScenes().reduce((sum, targetScene) => sum + targetScene.choices.length, 0)
+      + expectationProfiles.reduce((sum, profile) => sum + profile.finalChoices.length, 0),
     childArcs: childArcs.length,
     familyArcs: familyArcs.length,
-    eraArcs: eraArcs.length
+    eraArcs: eraArcs.length,
+    expectationProfiles: expectationProfiles.length
   },
   simulation: {
     runs: runs.length,

@@ -1,5 +1,6 @@
 import { childArcs, childProfiles, familyArcs, finalScene, openingScene } from "../../data/v2/core.js";
 import internet2026Pack from "../../data/v2/dlc-2026.js";
+import { getExpectationProfile } from "../../data/v2/expectations.js";
 import { parseExpectation } from "./parser.js";
 import { makeSeed, pickAt, randomAt, shuffled } from "./random.js";
 
@@ -28,6 +29,24 @@ const PULL_STANCES = {
   wealth: ["plan", "spend", "bargain"],
   talent: ["handover", "spend", "listen"],
   relationship: ["listen", "protect", "truth"]
+};
+const SCRIPT_STANCES = {
+  achievement: ["control", "plan", "spend"],
+  obedience: ["control", "bargain", "boundary"],
+  happiness: ["protect", "avoid", "control"],
+  security: ["control", "protect", "plan"],
+  wealth: ["control", "plan", "spend", "bargain"],
+  talent: ["control", "plan", "spend"],
+  relationship: ["control", "protect"]
+};
+const COUNTER_STANCES = {
+  achievement: ["listen", "handover", "truth"],
+  obedience: ["listen", "truth", "handover"],
+  happiness: ["boundary", "truth", "plan"],
+  security: ["handover", "listen", "truth"],
+  wealth: ["listen", "truth", "handover"],
+  talent: ["listen", "truth", "handover"],
+  relationship: ["boundary", "handover", "truth"]
 };
 const STANCE_PATTERN = {
   control: "control",
@@ -75,22 +94,31 @@ function attachScene(sourceScene, slot, route) {
   };
 }
 
-function buildScenes(world) {
+function buildScenes(world, analysis, expectationProfile) {
   const firstChild = world.childArcs[0];
   const secondChild = world.childArcs[1];
+  const expectationFinal = {
+    ...finalScene,
+    body: `${finalScene.body} ${expectationProfile.finalIntro}`,
+    choices: [
+      ...finalScene.choices,
+      ...expectationProfile.finalChoices.map(option => ({ ...option, expectationSpecific: true }))
+    ],
+    expectationId: analysis.primary
+  };
   return [
     attachScene(openingScene, 0, { id: "common", name: "家庭开场" }),
     attachScene(world.familyArc.scenes[0], 1, world.familyArc),
     attachScene(firstChild.scenes[0], 2, firstChild),
     attachScene(secondChild.scenes[0], 3, secondChild),
-    attachScene(world.eraArc.scenes[0], 4, world.eraArc),
+    attachScene(expectationProfile.scene, 4, { id: analysis.primary, name: expectationProfile.name }),
     attachScene(world.familyArc.scenes[1], 5, world.familyArc),
     attachScene(firstChild.scenes[1], 6, firstChild),
     attachScene(secondChild.scenes[1], 7, secondChild),
     attachScene(world.eraArc.scenes[1], 8, world.eraArc),
     attachScene(firstChild.scenes[2], 9, firstChild),
     attachScene(secondChild.scenes[2], 10, secondChild),
-    attachScene(finalScene, 11, { id: "common", name: "共同结尾" })
+    attachScene(expectationFinal, 11, { id: analysis.primary, name: `${expectationProfile.name}终章` })
   ];
 }
 
@@ -98,6 +126,7 @@ function buildRun(wish, seed = makeSeed()) {
   const cleanSeed = (seed || makeSeed()).trim().toUpperCase();
   const analysis = parseExpectation(wish);
   const world = makeWorld(cleanSeed);
+  const expectationProfile = getExpectationProfile(analysis.primary);
   const metrics = {
     competence: 48,
     agency: 48,
@@ -109,6 +138,7 @@ function buildRun(wish, seed = makeSeed()) {
 
   applyEffects(metrics, world.childProfile.effects);
   applyEffects(metrics, world.familyArc.effects);
+  applyEffects(metrics, analysis.startingEffects);
   ["competence", "agency", "vitality", "safety", "openness"].forEach((key, index) => {
     metrics[key] = clamp(metrics[key] + Math.floor(randomAt(cleanSeed, `initial-${index}`) * 7) - 3, 5, 95);
   });
@@ -119,7 +149,8 @@ function buildRun(wish, seed = makeSeed()) {
     seed: cleanSeed,
     analysis,
     world,
-    scenes: buildScenes(world),
+    expectationProfile,
+    scenes: buildScenes(world, analysis, expectationProfile),
     step: 0,
     metrics,
     patterns: { control: 0, rescue: 0, bargain: 0, honesty: 0, curiosity: 0, trust: 0, avoid: 0 },
@@ -128,6 +159,12 @@ function buildRun(wish, seed = makeSeed()) {
     timeline: [],
     records: [],
     memories: [],
+    script: {
+      momentum: (analysis.command ? 2 : 0) + (analysis.compensation ? 1 : 0),
+      impulseChoices: 0,
+      counterChoices: 0,
+      echoes: []
+    },
     pending: null,
     ending: null
   };
@@ -141,6 +178,15 @@ function getSceneBody(run, targetScene = getCurrentScene(run)) {
   if (!targetScene) return "";
   const callback = (targetScene.callbacks || []).find(item => run.flags.includes(item.flag));
   return callback ? `${targetScene.body} ${callback.text}` : targetScene.body;
+}
+
+function getExpectationLens(run, targetScene = getCurrentScene(run)) {
+  if (!targetScene) return "";
+  const isExpectationScene = targetScene.routeId === run.analysis.primary;
+  if (isExpectationScene) {
+    return `“${run.analysis.echo}。” 十一年后，这句话第一次完整地回到你们中间。孩子可能一直把它听成：“${run.analysis.childTranslation}。”`;
+  }
+  return `“${run.analysis.echo}。” 在“${targetScene.title}”里，你最先看见的是：${run.analysis.lens}。孩子可能把它听成：“${run.analysis.childTranslation}。”`;
 }
 
 function enterCurrentScene(run) {
@@ -205,14 +251,39 @@ function weightedSample(pool, count, run, sceneId, excludedIds = []) {
 function getChoiceOptions(run, targetScene = getCurrentScene(run)) {
   if (!targetScene) return [];
   const pool = targetScene.choices.filter(item => choiceAvailable(item, run));
-  const impulseStances = PULL_STANCES[run.analysis.pull] || [];
+  const impulseStances = SCRIPT_STANCES[run.analysis.pull] || [];
   const impulsePool = pool.filter(item => impulseStances.includes(item.stance));
   const impulse = impulsePool.length
     ? pickAt(impulsePool, run.seed, `${run.analysis.id}|${targetScene.id}|impulse`)
     : pickAt(pool, run.seed, `${run.analysis.id}|${targetScene.id}|fallback-impulse`);
-  const rest = weightedSample(pool, Math.min(3, pool.length - 1), run, targetScene.id, [impulse.id]);
-  return shuffled([impulse, ...rest], run.seed, `${run.analysis.id}|${targetScene.id}|display-order`)
+  const expectationPool = pool.filter(item => item.expectationSpecific && item.id !== impulse.id);
+  const expectationOption = expectationPool.length
+    ? pickAt(expectationPool, run.seed, `${run.analysis.id}|${targetScene.id}|expectation-option`)
+    : null;
+  const forced = [impulse, expectationOption].filter(Boolean);
+  const rest = weightedSample(pool, Math.min(4 - forced.length, pool.length - forced.length), run, targetScene.id, forced.map(item => item.id));
+  return shuffled([...forced, ...rest], run.seed, `${run.analysis.id}|${targetScene.id}|display-order`)
     .map(item => ({ ...item, impulse: item.id === impulse.id }));
+}
+
+function applyScriptChoice(run, selected, targetScene) {
+  const counterStances = COUNTER_STANCES[run.analysis.pull] || [];
+  let echo;
+  if (selected.impulse) {
+    run.script.momentum += 2;
+    run.script.impulseChoices += 1;
+    echo = `这一次，那句“${run.analysis.echo}”按原来的方向落了下来。孩子更确信：${run.analysis.childTranslation}。`;
+  } else if (counterStances.includes(selected.stance) || selected.flags.includes("script_final_rewritten") || selected.flags.includes("script_final_released")) {
+    run.script.momentum -= 1;
+    run.script.counterChoices += 1;
+    echo = `这一次，那句“${run.analysis.echo}”没有替你做完决定。孩子开始敢问：${run.analysis.counterQuestion}？`;
+  } else {
+    echo = `那句“${run.analysis.echo}”仍在旁边，但这一次，它没有成为房间里唯一的解释。`;
+  }
+  run.script.momentum = clamp(run.script.momentum, -8, 24);
+  const scriptEcho = { sceneId: targetScene.id, age: targetScene.age, text: echo, impulse: Boolean(selected.impulse) };
+  run.script.echoes.push(scriptEcho);
+  return echo;
 }
 
 function resolveChoice(run, choiceId) {
@@ -224,6 +295,7 @@ function resolveChoice(run, choiceId) {
   if (!selected) throw new Error(`Choice ${choiceId} is not available for ${targetScene.id}`);
 
   applyEffects(run.metrics, selected.effects);
+  const scriptEcho = applyScriptChoice(run, selected, targetScene);
   const pattern = STANCE_PATTERN[selected.stance];
   if (pattern) run.patterns[pattern] += 2;
   selected.flags.forEach(flag => {
@@ -250,7 +322,10 @@ function resolveChoice(run, choiceId) {
     child: selected.child,
     notice: selected.notice,
     memory: selected.memory,
-    consequence: selected.consequence
+    consequence: selected.consequence,
+    impulse: Boolean(selected.impulse),
+    scriptEcho,
+    scriptMomentum: run.script.momentum
   });
   run.timeline.push({
     node: targetScene.nodeEnd,
@@ -264,7 +339,8 @@ function resolveChoice(run, choiceId) {
     child: selected.child,
     notice: selected.notice,
     memory: selected.memory,
-    consequence: selected.consequence
+    consequence: selected.consequence,
+    scriptEcho
   };
   return run.pending;
 }
@@ -345,7 +421,29 @@ function makeParentPortrait(run) {
   return PORTRAITS[entries[0]?.[0] || "honesty"];
 }
 
-function makeChildLetter(run, relationship) {
+function makeExpectationOutcome(run) {
+  const outcomes = run.expectationProfile.outcomes;
+  let level = "contested";
+  if (run.flags.includes("script_final_rewritten") || run.flags.includes("script_final_released")) {
+    level = "rewritten";
+  } else if (run.flags.includes("script_final_inherited")) {
+    level = "inherited";
+  } else if (run.script.impulseChoices >= 5 || run.script.momentum >= 9) {
+    level = "inherited";
+  } else if (run.script.counterChoices >= 5 || run.script.momentum <= -1) {
+    level = "rewritten";
+  }
+  return {
+    id: level,
+    title: outcomes[level].title,
+    text: outcomes[level].text,
+    original: run.analysis.echo,
+    childTranslation: run.analysis.childTranslation,
+    counterQuestion: run.analysis.counterQuestion
+  };
+}
+
+function makeChildLetter(run, relationship, expectation) {
   const first = run.memories[0];
   const laterPool = run.memories.slice(Math.max(1, run.memories.length - 5));
   const later = laterPool.length ? pickAt(laterPool, run.seed, "ending-memory") : first;
@@ -356,7 +454,12 @@ function makeChildLetter(run, relationship) {
     polite: "我知道你爱我，也希望有一天我们不只在结果出来以后才说话。",
     boundary: "我们都还在学，下次意见不一样时，也许可以不从旧的那一句开始。"
   }[relationship.id];
-  return `我记得${first?.age || "小时候"}那次，家里留下的是：“${first?.text || "这件事可以被说出来"}” 后来在${later?.title || "另一个路口"}，我又记住了：“${later?.text || "决定可以重新谈"}” ${relationLine}`;
+  const expectationLine = expectation.id === "rewritten"
+    ? `现在我想把“${run.analysis.echo}”改写成一个问题：${run.analysis.counterQuestion}？`
+    : expectation.id === "inherited"
+      ? `这些年，我常把“${run.analysis.echo}”听成：${run.analysis.childTranslation}。`
+      : `我们还在争论“${run.analysis.echo}”到底应该由谁解释。`;
+  return `我记得${first?.age || "小时候"}那次，家里留下的是：“${first?.text || "这件事可以被说出来"}” 后来在${later?.title || "另一个路口"}，我又记住了：“${later?.text || "决定可以重新谈"}” ${expectationLine}${relationLine}`;
 }
 
 function finishRun(run) {
@@ -364,15 +467,17 @@ function finishRun(run) {
   const inner = makeInnerState(run);
   const relationship = makeRelationship(run);
   const parent = makeParentPortrait(run);
+  const expectation = makeExpectationOutcome(run);
   run.ending = {
-    id: `${ticket.id}.${inner.id}.${relationship.id}.${parent.id}`,
+    id: `${ticket.id}.${inner.id}.${relationship.id}.${parent.id}.${run.analysis.primary}.${expectation.id}`,
     ticket,
     inner,
     relationship,
     parent,
-    letter: makeChildLetter(run, relationship),
-    reflection: `你最初想要的是：${run.analysis.promise}。这一路真正反复出现的盲区是：${run.analysis.blindSpot}`,
-    hook: `${ticket.title} / ${parent.title} / ${relationship.title}`
+    expectation,
+    letter: makeChildLetter(run, relationship, expectation),
+    reflection: `你最初想要的是：${run.analysis.promise}。十八年后，这句话变成了：${expectation.title}。`,
+    hook: `${ticket.title} / ${expectation.title} / ${parent.title}`
   };
   return run.ending;
 }
@@ -384,10 +489,24 @@ function getProgress(run) {
   return { node, chapterIndex: scene.chapterIndex, percent: Math.round((node / 36) * 100) };
 }
 
+function getScriptState(run) {
+  if (!run.script.impulseChoices && !run.script.counterChoices) {
+    return "还只是一句带着好意、也带着未知后果的愿望";
+  }
+  if (run.script.impulseChoices >= 4 || run.script.momentum >= 9) {
+    return "越来越像一条孩子会提前替你执行的家规";
+  }
+  if (run.script.counterChoices >= run.script.impulseChoices + 2 || run.script.momentum <= 0) {
+    return "正在被你们重新解释，原句不再拥有最后决定权";
+  }
+  return "在承诺与命令之间摇摆，还没有定型";
+}
+
 function getWorldSummary(run) {
   return {
     child: run.world.childProfile,
     family: { name: run.world.familyArc.name, description: run.world.familyArc.description },
+    expectation: { name: run.expectationProfile.name, description: `孩子可能把这句话听成：“${run.analysis.childTranslation}。”` },
     routes: [...run.world.childArcs, run.world.eraArc].map(route => ({ id: route.id, name: route.name, description: route.description }))
   };
 }
@@ -401,8 +520,10 @@ export {
   finishRun,
   getChoiceOptions,
   getCurrentScene,
+  getExpectationLens,
   getProgress,
   getSceneBody,
+  getScriptState,
   getWorldSummary,
   makeSeed,
   makeWorld,

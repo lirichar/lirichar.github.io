@@ -31,6 +31,7 @@ C:\Users\lirichar\Documents\Codex\2026-06-28\github-lirichar-github-io\work\site
 ```text
 data/v2/core.js       本体内容
 data/v2/dlc-2026.js   2025-2026 时代包
+data/v2/expectations.js 期待专属内容
 src/v2/engine.js      内容调度与结局
 ```
 

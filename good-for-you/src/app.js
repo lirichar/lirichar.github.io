@@ -6,8 +6,10 @@ import {
   finishRun,
   getChoiceOptions,
   getCurrentScene,
+  getExpectationLens,
   getProgress,
   getSceneBody,
+  getScriptState,
   getWorldSummary,
   makeSeed,
   resolveChoice
@@ -21,11 +23,11 @@ const dom = Object.fromEntries([
   "introScreen", "playScreen", "resultScreen", "startForm", "wishInput", "seedInput", "rollSeedButton",
   "seedBadge", "restartButton", "chapterTrack", "nodeProgress", "sceneAge", "sceneMode", "sceneRoute",
   "sceneBefore", "sceneTitle", "sceneBody", "wishEcho", "decisionArea", "scenePrompt", "choices",
-  "feedbackPanel", "feedbackChild", "feedbackNotice", "feedbackMemory", "feedbackConsequence", "continueButton",
-  "wishTone", "wishPromise", "wishFear", "wishBlindSpot", "childProfile", "childDescription", "routeList",
+  "feedbackPanel", "feedbackChild", "feedbackNotice", "feedbackMemory", "feedbackConsequence", "feedbackScript", "continueButton",
+  "wishTone", "wishPromise", "wishFear", "wishBlindSpot", "wishCurrentScript", "childProfile", "childDescription", "routeList",
   "timelineCount", "timeline", "resultSeedBadge", "resultRestartButton", "ticketLabel", "endingTitle",
   "endingText", "innerTitle", "innerText", "relationshipTitle", "relationshipText", "parentPortraitTitle",
-  "parentPortraitText", "childLetter", "reflectionText", "collectionValue", "resultTimeline", "sharePreview",
+  "parentPortraitText", "expectationOriginal", "expectationTitle", "expectationText", "childLetter", "reflectionText", "collectionValue", "resultTimeline", "sharePreview",
   "copyButton", "sameWorldButton", "newWorldButton"
 ].map(id => [id, document.getElementById(id)]));
 
@@ -60,10 +62,18 @@ function renderCaseFile() {
   dom.wishPromise.textContent = state.analysis.promise;
   dom.wishFear.textContent = state.analysis.fear;
   dom.wishBlindSpot.textContent = state.analysis.blindSpot;
+  dom.wishCurrentScript.textContent = getScriptState(state);
   dom.childProfile.textContent = summary.child.name;
   dom.childDescription.textContent = summary.child.description;
 
   dom.routeList.replaceChildren();
+  const expectation = document.createElement("div");
+  expectation.append(
+    createTextElement("span", "route-kind", "第一句话路线"),
+    createTextElement("strong", "", summary.expectation.name),
+    createTextElement("p", "", summary.expectation.description)
+  );
+  dom.routeList.append(expectation);
   const family = document.createElement("div");
   family.append(
     createTextElement("span", "route-kind", "家庭底牌"),
@@ -147,7 +157,7 @@ function renderStage() {
   dom.sceneTitle.textContent = scene.title;
   dom.sceneBody.textContent = getSceneBody(state, scene);
   dom.scenePrompt.textContent = scene.prompt;
-  dom.wishEcho.textContent = `“${state.analysis.echo}。” 这句话此刻最想替你防住的是：${state.analysis.fear}`;
+  dom.wishEcho.textContent = getExpectationLens(state, scene);
 
   dom.feedbackPanel.classList.add("hidden");
   dom.decisionArea.classList.remove("hidden");
@@ -165,7 +175,9 @@ function handleChoice(choiceId) {
   dom.feedbackNotice.textContent = feedback.notice;
   dom.feedbackMemory.textContent = feedback.memory;
   dom.feedbackConsequence.textContent = feedback.consequence;
+  dom.feedbackScript.textContent = feedback.scriptEcho;
   dom.feedbackPanel.classList.remove("hidden");
+  renderCaseFile();
   renderTimeline();
   renderProgress();
   dom.feedbackPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -199,6 +211,9 @@ function renderResult() {
   dom.relationshipText.textContent = ending.relationship.text;
   dom.parentPortraitTitle.textContent = ending.parent.title;
   dom.parentPortraitText.textContent = ending.parent.text;
+  dom.expectationOriginal.textContent = `“${ending.expectation.original}。”`;
+  dom.expectationTitle.textContent = ending.expectation.title;
+  dom.expectationText.textContent = ending.expectation.text;
   dom.childLetter.textContent = ending.letter;
   dom.reflectionText.textContent = ending.reflection;
   dom.collectionValue.textContent = `本机已经保存 ${getCollection().length} 种家庭结局组合。`;

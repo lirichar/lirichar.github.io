@@ -82,6 +82,7 @@ button {
 .aside-heading span,
 .ticket-topline,
 .ending-layers article > span,
+.expectation-result > span,
 .letter-label,
 .route-kind,
 .timeline-age,
@@ -491,7 +492,7 @@ button:focus-visible {
 
 .feedback-details {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -499,13 +500,17 @@ button:focus-visible {
 }
 
 .feedback-details div {
-  min-height: 150px;
+  min-height: 132px;
   padding: 18px;
   border-right: 1px solid var(--line);
 }
 
-.feedback-details div:last-child {
+.feedback-details div:nth-child(2n) {
   border-right: 0;
+}
+
+.feedback-details div:nth-child(n + 3) {
+  border-top: 1px solid var(--line);
 }
 
 .feedback-details dd {
@@ -660,6 +665,7 @@ button:focus-visible {
 
 .ticket,
 .ending-layers,
+.expectation-result,
 .letter-section,
 .reflection-section,
 .full-life,
@@ -751,11 +757,38 @@ button:focus-visible {
 }
 
 .ending-layers p,
+.expectation-result p,
 .reflection-section p {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.8;
+}
+
+.expectation-result {
+  margin-top: 32px;
+  padding: 30px 34px;
+  border: 1px solid var(--red);
+  background: var(--soft-red);
+}
+
+.expectation-result > span {
+  color: var(--red);
+}
+
+.expectation-result blockquote {
+  margin: 18px 0 10px;
+  color: var(--muted);
+  font-family: "STSong", "Songti SC", serif;
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.expectation-result h3 {
+  margin: 0 0 10px;
+  font-family: "STSong", "Songti SC", serif;
+  font-size: 31px;
+  line-height: 1.35;
 }
 
 .letter-section {
@@ -980,6 +1013,7 @@ button:focus-visible {
 
   .ticket,
   .ending-layers,
+  .expectation-result,
   .letter-section,
   .reflection-section,
   .full-life,
@@ -990,6 +1024,11 @@ button:focus-visible {
   .ticket {
     margin-top: 24px;
     padding: 24px 22px 30px;
+  }
+
+  .ticket::before,
+  .ticket::after {
+    display: none;
   }
 
   .ticket h2 {
