@@ -2,5 +2,11 @@
   "version": "compact-1",
   "course": "prism-run",
   "entries": [],
-  "leader": null
+  "leader": null,
+  "reference": {
+    "version": "compact-1",
+    "course": "prism-run",
+    "ticks": 4602,
+    "tape": "2AMCKAI4AhgCKAIIAigKKAogEigSGBIgIhgaGCoYGhAKEBIgChAKIAIAAhgCCAIoCvACqQQ4yQFoQkAqCJoEeNIBWEkgmQUIsgUoITCSAyA5KOoCIJkFGMIFQKIBgAHxBWghiALCBRhBMNIBiAERaMoDCKkFGIoGGEEoogMg8QbAATIw2gRg0gFISTCZBRCqBTgRQIIDKCk42gIgkQUYsgVYqgGAAcEFiAEx6AFKAPIEGFkg4gF4EXDKAxChBRi6BigROPICGHkomQZAUlDaBHDSAVBJKJkFCLIFKCEwkgMgOSjiAiiRBRi6BUiqAYABwQWYATHAASIomgUYWSDqAWgReMoDCKkFGLoGAA"
+  }
 }
