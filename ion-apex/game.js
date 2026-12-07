@@ -4,16 +4,15 @@ const $ = selector => document.querySelector(selector);
 const app=$('#app'), world=$('#world'), scene=new RaceScene(world);
 const tracks=COURSES.map(buildTrack), keys=new Set(), touches=new Map();
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const LAP_COUNT=3;
+const LAP_COUNT=RACE_LAPS;
 let courseIndex=0, track=tracks[0], ship, wake, mode='ready';
 let accumulator=0, lastFrame=0, hudClock=0;
-let best=0;
+let runTape;
 
 function readTime(key){
   try{const v=Number(localStorage.getItem(key));return Number.isFinite(v)&&v>0?v:0;}
   catch{return 0;}
 }
-function bestKey(){return 'ionApex.2.'+track.id+'.threeLaps';}
 function formatTime(seconds){
   const n=Math.floor(seconds*100+.000001);
   return String(Math.floor(n/6000)).padStart(2,'0')+':'+String(Math.floor(n/100)%60).padStart(2,'0')+'.'+String(n%100).padStart(2,'0');
@@ -62,15 +61,16 @@ function refreshCards(){
 }
 
 function chooseCourse(index) {
-  courseIndex=index;track=tracks[index];best=readTime(bestKey());
+  courseIndex=index;track=tracks[index];scene.rival=null;
+  const best=personalRun(track);
   document.documentElement.style.setProperty('--accent',track.accent);
   $('#course-code').textContent=String(index+1).padStart(2,'0')+' / '+track.code;
   $('#course-title').textContent=track.name;$('#course-desc').textContent=track.description;
   $('#course-length').textContent=(track.length/10000).toFixed(2)+' km / 圈';
-  $('#course-best').textContent=best?'最佳 '+formatTime(best):'';
-  const old=track.id==='tidal-loop'?readTime('ionApexBest'):0;
+  $('#course-best').textContent=best?'最佳 '+formatTime(best.ticks*FLIGHT.step):'';
+  const old=readTime('ionApex.2.'+track.id+'.threeLaps')||(track.id==='tidal-loop'?readTime('ionApexBest'):0);
   $('#old-best').hidden=!old;
-  if(old)$('#old-best').textContent='旧版小环线纪录　'+formatTime(old);
+  if(old)$('#old-best').textContent='旧赛道纪录　'+formatTime(old);
   $('#racing-name').textContent=track.name;$('#dialog-course').textContent=track.name+' / '+track.code;
   scene.setTrack(track);wake=new Wake();ship=createFlight(track);
   Object.assign(ship,previewRail(track.preview-820));
@@ -79,11 +79,14 @@ function chooseCourse(index) {
   ship.wall=nearestWall(track,ship,ship.at);
   for(let i=0;i<1200&&ship.progress<820;i++)previewStep();
   accumulator=0;
-  showMode('ready');refreshCards();scene.draw(ship,wake,0,true);
+  showMode('ready');refreshCards();updateRankUI();refreshBoard(track);scene.draw(ship,wake,0,true);
 }
 
 function startRace(){
   clearInput();ship=createFlight(track);wake=new Wake();wake.add(ship.x,ship.y);
+  runTape=new RaceTape();scene.rival=prepareGhost();
+  $('#ghost-hud').hidden=!scene.rival;
+  if(scene.rival)$('#ghost-hud').textContent='幽灵 · '+scene.rival.label;
   accumulator=0;hudClock=0;
   scene.resetCamera();showMode('race');updateHUD();scene.draw(ship,wake,0);
   world.focus({preventScroll:true});
@@ -101,12 +104,11 @@ function pauseRace(){
 }
 function finishRace(){
   if(mode!=='race')return;
-  best=readTime(bestKey());
-  const newBest=!best||ship.elapsed<best;
-  if(newBest){best=ship.elapsed;try{localStorage.setItem(bestKey(),String(best));}catch{}}
+  const run=runTape.finish(track.id);
+  const newBest=rememberBest(track,run),best=personalRun(track);
   updateHUD();showMode('done');
   $('#dialog-title').textContent=formatTime(ship.elapsed);
-  $('#dialog-info').textContent=newBest?'三圈完赛 · 个人最佳':'三圈完赛 · 最佳 '+formatTime(best);
+  $('#dialog-info').textContent=newBest?'三圈完赛 · 已记录个人最快幽灵':'三圈完赛 · 最佳 '+formatTime(best.ticks*FLIGHT.step);
   $('#continue').textContent=courseIndex<tracks.length-1?'进入下一关':'返回选关';
   $('#again').textContent='再跑一次';$('#select').hidden=courseIndex===tracks.length-1;
   $('#continue').focus({preventScroll:true});
@@ -129,7 +131,8 @@ function updateHUD(){
   else if(speed>FLIGHT.cruise*1.04)status='出弯余速 · '+(speed/FLIGHT.cruise).toFixed(2)+'×';
   else if(speed<FLIGHT.cruise-4)status='起速';
   $('#engine').textContent=status;$('#engine').classList.toggle('hot',ship.strength>.055||Boolean(justHit));
-  drawCourseMap($('#minimap'),track,ship);
+  const rival=scene.rival?ghostPose(scene.rival.replay,ship.elapsed):null;
+  drawCourseMap($('#minimap'),track,ship,rival);
 }
 
 for(const [i,course] of tracks.entries()){
@@ -149,6 +152,7 @@ $('#continue').onclick=()=>{
 
 const flightKeys=new Set(['KeyA','KeyD','ArrowLeft','ArrowRight','Space']);
 addEventListener('keydown',e=>{
+  if($('#rank-dialog').open)return;
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(mode==='race'&&flightKeys.has(e.code)){e.preventDefault();keys.add(e.code);}
   if(e.repeat)return;
@@ -187,7 +191,9 @@ bindSteering(world);bindSteering($('#left'),'left');bindSteering($('#right'),'ri
 function raceStep(dt) {
   let left=keys.has('KeyA')||keys.has('ArrowLeft'), right=keys.has('KeyD')||keys.has('ArrowRight');
   for(const side of touches.values()){if(side==='left')left=true;else right=true;}
-  advanceFlight(track,ship,Number(right)-Number(left),keys.has('Space')||(left&&right),dt);
+  const steer=Number(right)-Number(left),brake=keys.has('Space')||(left&&right);
+  runTape.push(inputState(steer,brake));
+  advanceFlight(track,ship,steer,brake,dt);
   wake.add(ship.x,ship.y);
   if(ship.progress>=track.length*LAP_COUNT)finishRace();
 }
@@ -207,7 +213,7 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-chooseCourse(0);
+initRankUI();chooseCourse(0);
 new ResizeObserver(()=>{
   scene.resize();if(mode==='ready')refreshCards();else updateHUD();
   scene.draw(ship,wake,0,mode==='ready');

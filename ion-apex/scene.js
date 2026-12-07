@@ -42,7 +42,7 @@ function mapOutline(track) {
   return p;
 }
 
-function drawCourseMap(canvas,track,ship=null) {
+function drawCourseMap(canvas,track,ship=null,rival=null) {
   const rect=canvas.getBoundingClientRect();
   if(!rect.width || !rect.height) return;
   const dpr=Math.min(devicePixelRatio,2);
@@ -60,6 +60,10 @@ function drawCourseMap(canvas,track,ship=null) {
   const start=track.points[0];
   g.beginPath();g.arc(start.x,start.y,(ship?1.8:2.1)/scale,0,TAU);
   g.fillStyle=ship?'#91a6ae':'#fff2cb';g.fill();
+  if(rival) {
+    g.beginPath();g.arc(rival.x,rival.y,5.5/scale,0,TAU);
+    g.strokeStyle='#e5b2ff';g.lineWidth=1.8/scale;g.stroke();
+  }
   if(ship) {
     g.beginPath();g.arc(ship.x,ship.y,4.2/scale,0,TAU);g.fillStyle='#fff0ae';g.fill();
     g.strokeStyle='#18292f';g.lineWidth=1.4/scale;g.stroke();
@@ -212,9 +216,27 @@ class RaceScene {
       const tile=wake.tiles.get(i+','+j);if(tile) ctx.drawImage(tile,i*TILE,j*TILE);
     }
     ctx.globalAlpha=1;
+    if(this.rival&&!preview)drawRival(ctx,this.rival.replay,ship.elapsed);
     wake.drawFresh(ctx,ship);
     drawImpact(ctx,ship);drawExhaust(ctx,ship);drawCraft(ctx,ship);
   }
+}
+
+function drawRival(ctx,replay,time){
+  if(!replay.line){
+    const line=new Path2D(),pts=replay.frames;
+    line.moveTo(pts[0].x,pts[0].y);
+    for(let i=1;i<pts.length;i++)line.lineTo(pts[i].x,pts[i].y);
+    replay.line=line;
+  }
+  ctx.save();ctx.strokeStyle='#cf9cf05c';ctx.lineWidth=1.25;
+  ctx.setLineDash([5,10]);ctx.stroke(replay.line);ctx.setLineDash([]);
+  const car=ghostPose(replay,time);
+  ctx.translate(car.x,car.y);ctx.rotate(car.angle);ctx.scale(1.12,1.12);
+  polygon(ctx,HULL,'rgba(203,146,247,.47)');
+  ctx.strokeStyle='rgba(242,205,255,.83)';ctx.lineWidth=1.4;ctx.stroke();
+  polygon(ctx,[[6,0],[-3,2.8],[-5,0],[-3,-2.8]],'#f2ceff99');
+  ctx.restore();
 }
 
 function drawExhaust(ctx,ship) {

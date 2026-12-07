@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b1720">
   <title>ION APEX · 离子弯道</title>
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./flight.js?v=3"></script>
-  <script defer src="./scene.js?v=3"></script>
-  <script defer src="./game.js?v=3"></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script defer src="./flight.js?v=4"></script>
+  <script defer src="./replay.js?v=4"></script>
+  <script defer src="./pacers.js?v=4"></script>
+  <script defer src="./scene.js?v=4"></script>
+  <script defer src="./ranking.js?v=4"></script>
+  <script defer src="./game.js?v=4"></script>
 </head>
 <body>
 <main id="app" data-mode="ready">
@@ -32,7 +35,12 @@
           <h2>选择赛道</h2>
           <div class="choices" id="choices" role="group" aria-label="选择赛道"></div>
         </div>
-        <button class="primary launch" id="start" type="button"><i class="play-icon" aria-hidden="true"></i>开始竞速</button>
+        <label class="ghost-choice"><span>幽灵车</span><select id="ghost-select">
+          <option value="auto">自动 · 基准车</option><option value="own">个人最快</option>
+          <option value="leader">排行榜第一</option><option value="pace">基准车 · 电脑</option><option value="off">关闭</option>
+        </select></label>
+        <div class="launch-row"><button class="primary launch" id="start" type="button"><i class="play-icon" aria-hidden="true"></i>开始竞速</button>
+        <button class="secondary" data-rank type="button">排行榜</button></div>
         <small id="old-best" hidden></small>
       </div>
     </div>
@@ -41,7 +49,7 @@
       <div class="time-hud"><span class="hud-small" id="racing-name"></span><b id="timer">00:00.00</b>
         <div class="laps"><span>圈数</span><b id="lap">1 / 3</b><span class="lap-track"><i id="lap-fill"></i></span></div>
       </div>
-      <div class="mini"><canvas id="minimap" aria-label="全图与飞船位置"></canvas></div>
+      <div class="mini"><canvas id="minimap" aria-label="全图、飞船与幽灵位置"></canvas><span id="ghost-hud" hidden></span></div>
       <div class="speed-hud"><div><b id="speed">0</b><span>km/h</span></div><span class="flight-state" id="engine">起步</span></div>
     </div>
     <div id="overlay" hidden>
@@ -53,6 +61,7 @@
           <button class="primary" type="button" id="continue"></button>
           <button type="button" id="again">重新开始</button>
           <button type="button" id="select">选择赛道</button>
+          <button type="button" class="rank-result" data-rank>排行榜 / 提交成绩</button>
         </div>
       </section>
     </div>
@@ -63,5 +72,19 @@
     <div class="touch-help"><button class="steer" id="left" aria-label="向左转" type="button">左转</button><span>同时按住刹车</span><button class="steer" id="right" aria-label="向右转" type="button">右转</button></div>
   </footer>
 </main>
+<dialog id="rank-dialog" aria-labelledby="rank-title">
+  <div class="rank-head"><h2 id="rank-title">赛道排行榜</h2><button class="secondary" id="rank-close" type="button">关闭</button></div>
+  <div class="rank-line"><p id="rank-status" role="status"></p><button class="secondary" id="rank-refresh" type="button">刷新</button></div>
+  <ol id="rank-list" aria-label="全球三圈成绩"></ol>
+  <div class="rank-ref"><span>个人最快</span><b id="personal-time"></b></div>
+  <div class="rank-ref"><span>基准车 · 电脑</span><b id="pace-time"></b></div>
+  <button type="button" class="primary" id="challenge-leader" hidden>挑战榜首幽灵</button>
+  <div id="share-score" hidden>
+    <a class="secondary" id="submit-run" target="_blank" rel="noopener noreferrer">用 GitHub 提交个人最佳</a>
+    <button type="button" class="secondary" id="copy-run" hidden>复制回放</button>
+    <textarea id="run-code" aria-label="可复制的回放" readonly hidden></textarea>
+    <p id="share-hint"></p>
+  </div>
+</dialog>
 </body>
 </html>

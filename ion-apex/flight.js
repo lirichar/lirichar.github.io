@@ -25,68 +25,66 @@ class CoursePath {
     return this;
   }
 
-  curve(bx, by, cx, cy, x, y) {
-    const a = this.points.at(-1);
-    const steps = Math.ceil((Math.hypot(bx-a.x, by-a.y) + Math.hypot(cx-bx, cy-by) + Math.hypot(x-cx, y-cy)) / 8);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, u = 1-t;
-      this.line(u**3*a.x + 3*u*u*t*bx + 3*u*t*t*cx + t**3*x,
-                u**3*a.y + 3*u*u*t*by + 3*u*t*t*cy + t**3*y);
-    }
-    return this;
-  }
+}
+
+// Round each design vertex with a circular arc tangent to both straights.
+function roundedCircuit(vertices,radius) {
+  const corners=vertices.map(([x,y,localRadius],i)=>{
+    const [ax,ay]=vertices[(i+vertices.length-1)%vertices.length];
+    const [bx,by]=vertices[(i+1)%vertices.length];
+    const before=Math.hypot(x-ax,y-ay), after=Math.hypot(bx-x,by-y);
+    const ux=(x-ax)/before, uy=(y-ay)/before, vx=(bx-x)/after, vy=(by-y)/after;
+    const turn=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+    const ratio=Math.tan(Math.abs(turn)/2);
+    const trim=Math.min((localRadius||radius)*ratio,before*.49,after*.49);
+    const r=trim/ratio, side=Math.sign(turn), sx=x-ux*trim,sy=y-uy*trim;
+    const cx=sx-uy*r*side,cy=sy+ux*r*side;
+    return {sx,sy,ex:x+vx*trim,ey:y+vy*trim,cx,cy,r,turn,a:Math.atan2(sy-cy,sx-cx)};
+  });
+  const first=corners[0],last=corners.at(-1);
+  const startX=(last.ex+first.sx)/2,startY=(last.ey+first.sy)/2;
+  const path=new CoursePath(startX,startY);
+  for(const c of corners)path.line(c.sx,c.sy).arc(c.cx,c.cy,c.r,c.a,c.turn);
+  return path.line(startX,startY).points;
 }
 
 function twinTide() {
-  return new CoursePath(590, 460)
-    .line(1760, 460).arc(1760, 720, 260, -Math.PI/2, Math.PI)
-    .line(880, 980).arc(880, 1220, 240, -Math.PI/2, -Math.PI)
-    .line(2340, 1460).curve(2730,1460, 3000,1270, 3000,880)
-    .line(3000,130).curve(3000,-270, 2750,-460, 2380,-460)
-    .line(720,-460).curve(190,-460, -80,-220, -80,65)
-    .curve(-80,325, 150,460, 425,460).line(590,460).points;
+  return roundedCircuit([[570,0,154],[570,314,154],[175,314,154],[175,628,154],
+    [760,628],[950,454],[1160,454],[1360,620],[1620,396],[1620,30],[1410,-184],
+    [1090,-184],[878,-415],[640,-415],[438,-235],[170,-235],[-20,-438],[-305,-438],[-305,0]],122);
 }
 
 function tidalLoop() {
-  const points = [];
-  for (let i = 0; i <= 960; i++) {
-    const t = i / 960 * TAU + Math.PI/2;
-    const r = 1 + .11*Math.cos(3*t+.4) + .044*Math.sin(5*t);
-    points.push({x:1850*r*Math.cos(t), y:1120*r*Math.sin(t)});
+  const points=[];
+  for(let i=0;i<=960;i++){
+    const t=i/960*TAU+.72;
+    const r=1+.155*Math.cos(5*t+.45)+.065*Math.sin(3*t-.45)+.025*Math.cos(8*t+.3);
+    points.push({x:880*r*Math.cos(t),y:705*r*Math.sin(t)});
   }
   return points;
 }
 
 function prismRun() {
-  return new CoursePath(0, 0)
-    .line(700,0).curve(1000,0, 1060,-530, 1410,-530)
-    .curve(1730,-530, 1770,80, 2150,80)
-    .curve(2440,80, 2580,-270, 2850,-270)
-    .curve(3290,-270, 3280,610, 2890,760)
-    .line(1790,1183).curve(1380,1341, 1050,1200, 790,1040)
-    .line(-90,498).curve(-400,307, -330,0, 0,0).points;
+  return roundedCircuit([[120,-230],[360,35],[576,35],[790,-260],[1040,-260],[1260,10],
+    [1500,-115],[1730,116],[1580,370],[1280,365],[1080,635],[825,635],[630,412],
+    [394,500],[180,762],[-125,666],[-300,365],[-110,248],[-205,-90]],124);
 }
 
 function faultLine() {
-  return new CoursePath(0,0)
-    .line(470,-470).curve(700,-700, 880,-720, 1100,-500)
-    .line(1420,-180).curve(1620,20, 1770,30, 1970,-170)
-    .line(2350,-550).curve(2590,-790, 2990,-460, 2750,-130)
-    .line(1880,1066).curve(1600,1451, 1200,1360, 960,1120)
-    .line(620,780).curve(430,590, 315,635, 160,790)
-    .line(-100,1050).curve(-395,1345, -820,970, -550,595)
-    .curve(-385,366, -160,160, 0,0).points;
+  return roundedCircuit([[550,-140],[890,-430],[1340,-430],[1340,-160],[1070,-160],[850,64],
+    [380,64],[380,314],[1060,314],[1270,120],[1530,120],[1530,570],[1180,765],[910,580],
+    [620,820],[240,760],[60,530],[-260,530],[-260,220],[80,220],[80,-140]],112);
 }
 
 const COURSES = [
-  {id:'twin-tide', name:'双潮折返', code:'Twin Tide', half:91, accent:'#79f4d7', hue:164, preview:1450,
-   description:'两处方向相反的 U 形弯。提前转动船头，用惯性带过弯心。', build:twinTide},
-  {id:'tidal-loop', name:'潮汐环线', code:'Tidal Loop', half:112, accent:'#90ceff', hue:211, preview:1280,
-   description:'宽阔的弧形长弯，适合练习让尾喷流斜指外墙。', build:tidalLoop},
-  {id:'prism-run', name:'棱镜蛇道', code:'Prism Run', half:80, accent:'#c7a4ff', hue:267, preview:1040,
-   description:'连续变向的 S 弯。松开转向，给飞船留一点横移空间。', build:prismRun},
-  {id:'fault-line', name:'断层斜切', code:'Fault Line', half:66, accent:'#ffab83', hue:18, preview:690,
-   description:'斜向窄道连着短弯。同时按住左右转向可减速入弯。', build:faultLine}
+  {id:'twin-tide', name:'双潮折返', code:'Twin Tide', half:64, accent:'#79f4d7', hue:164, preview:640,
+   description:'双 U 折返接错位短弯，出弯后马上换边。', build:twinTide},
+  {id:'tidal-loop', name:'潮汐环线', code:'Tidal Loop', half:65, accent:'#90ceff', hue:211, preview:700,
+   description:'五瓣连续弧线，交替切入内弯和外弧。', build:tidalLoop},
+  {id:'prism-run', name:'棱镜蛇道', code:'Prism Run', half:58, accent:'#c7a4ff', hue:267, preview:520,
+   description:'两列交错蛇弯，找准每次松开转向的时机。', build:prismRun},
+  {id:'fault-line', name:'断层斜切', code:'Fault Line', half:54, accent:'#ffab83', hue:18, preview:650,
+   description:'三层相邻回头弯串起斜切窄道，双键减速入弯。', build:faultLine}
 ];
 
 // Uniform arc-length samples keep wall normals stable through joins and hairpins.
