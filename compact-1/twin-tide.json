@@ -2,5 +2,11 @@
   "version": "compact-1",
   "course": "twin-tide",
   "entries": [],
-  "leader": null
+  "leader": null,
+  "reference": {
+    "version": "compact-1",
+    "course": "twin-tide",
+    "ticks": 5060,
+    "tape": "0A0iOCIwKigqICoYGhASCBIIEggaCBoIEgAaCCIISgiKAxAyMBp4sQlQSkgyKCo4IrABkQMgogYQkQYYciiRAqABChgKKBJoyQHYArkBUCHwAeoEGIEFaFnoAcIFIBoQAggSwAGZCCBycLEEIJIBWDpIGmgK8ALCAgCSAxBqAAIAMgAaEBo4AhgCSLEJSEpIKiAiKCI4EoABkQMosgYQiQYYeiCZAoABEkgSmAHBAeACwQFoEeAB6gQQiQVoUfgB2gU4AgAimAHBCCCCAUjBBCCaAUgqMBIgCjgKiANqCNIBAJoDEHIQWigSGAJw8QkoalA6KBooEiAKaKEDIKoGCJEGIHIgmQKAARJAEqABwQHoAsEBgAEJ0AHiBBiBBWhZ8AHKBSgaAAIYAggCAAKAAZkIMGp4sQQgmgFYOlgC"
+  }
 }
