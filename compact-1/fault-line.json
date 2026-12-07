@@ -2,5 +2,11 @@
   "version": "compact-1",
   "course": "fault-line",
   "entries": [],
-  "leader": null
+  "leader": null,
+  "reference": {
+    "version": "compact-1",
+    "course": "fault-line",
+    "ticks": 5983,
+    "tape": "wAgZMBEgGRgREAkQESARKBFAEWgJmAEBkAMSYAogIhhqEDIQCggKGBIgAgAKSAIYApgCEVDiBxjBBBDqBBipAUDZCCCaAVgiMAogAhACMALwAcEDIKIIGIkBYBFAygMgkQFI4gMg4QUYigUgoQFIugKQAcEEEKoJQIkGEJoGGKEBaKkDIIIBaCpQmgJAIoABOUApaKIIGLkEGOoEGLkBMMkIIJoBYCpICiACKAL4AcEDIKIIGJkBuAHCAxiZATjqAxjhBRiKBRipAUjKAnjJBBCqCTiJBhiaBhipAWChAyiCAWAqYMICqAFBSClosggQuQQY4gQYqQFA2QgYmgFYIjAKGAIQAigCeAJ4wQMgoggYkQHIAboDIJkBOOoDIOEFGIoFGKEBULoCkAHJBAiyCTiRBhCaBiCZAQ"
+  }
 }
